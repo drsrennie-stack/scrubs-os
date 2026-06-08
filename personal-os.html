@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal OS</title>
+<!--
+  Personal Management OS for Dr. Sharilyn Rennie.
+  Single-file app. Capture everything, see only Today, run the day in a calm full-screen Focus Mode,
+  and engage the bigger picture once a week on Planning Day (evaluate, then plan, with an
+  auto-distribution engine that spreads tasks across the coming days and balances the four buckets).
+  PRIMARY palette. No sage, no cream. No em dashes anywhere.
+  Data persists in this browser via localStorage under the key "pmos_v3".
+  Partial completion is a win: unfinished tasks roll forward, never marked failed, never styled red.
+  The in-app real-time bucket-balance nudge is intentionally deferred to phase two.
+-->
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700&family=Lora:ital@1&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+  /* MCAS brand palette: navy #0B1530, rust #8B3A2E, gold #C9A14A, cream #F5F1E8 (cream only on dark surfaces). */
+  :root{
+    --navy:#0B1530;--navy-deep:#060A18;--navy-tint:#E9EBF1;
+    --gold:#C9A14A;--gold-deep:#9c7a2c;--terra:#A0452F;--terra-dark:#8B3A2E;
+    --cream:#F5F1E8;--white:#FFFFFF;--offwhite:#FAFAFB;--gray-line:#C7CBD6;--gray-muted:#555c6b;
+    --rest-shadow:0 1px 3px rgba(11,21,48,0.08);--hover-shadow:0 10px 22px rgba(11,21,48,0.12);
+    --gold-shadow:0 2px 10px rgba(201,161,74,0.38);--gold-shadow-hi:0 12px 26px rgba(201,161,74,0.50);
+    --t:transform 200ms ease, box-shadow 200ms ease;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--offwhite);color:var(--navy);font-family:"Plus Jakarta Sans","DM Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased;}
+  .eyebrow{font-family:"DM Sans",system-ui,sans-serif;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--terra-dark);font-weight:600;margin:0;}
+  h1{font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;color:var(--navy);margin:.1em 0 .15em;line-height:1.15;}
+  h2,h3{font-family:"Plus Jakarta Sans",sans-serif;font-weight:600;color:var(--terra-dark);}
+  h2{font-size:1.35rem;margin:0 0 .5rem;} h3{font-size:1.05rem;margin:0 0 .4rem;}
+  .lora-em{color:var(--gray-muted);}
+  a{color:var(--navy);}
+  .skip{position:absolute;left:-9999px;top:0;background:var(--navy);color:#fff;padding:10px 16px;z-index:1000;border-radius:0 0 8px 0;}
+  .skip:focus{left:0;}
+  .wrap{max-width:1060px;margin:0 auto;padding:20px 18px 72px;}
+  header.app{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px;}
+  .title-block{min-width:240px;}
+  .brand-lockup{display:inline-flex;align-items:center;gap:14px;text-decoration:none;margin-bottom:8px;}
+  .brand-lockup svg{height:50px;width:auto;display:block;}
+  .logo-text{display:flex;flex-direction:column;gap:2px;}
+  .logo-title{font-family:"Plus Jakarta Sans",sans-serif;font-size:23px;font-weight:800;letter-spacing:-0.02em;color:var(--navy);line-height:1;}
+  .logo-title .logo-accent{color:var(--terra-dark);}
+  .logo-sub{font-family:"DM Sans",sans-serif;font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:var(--navy);opacity:0.72;}
+  h1{font-size:clamp(1.5rem,3vw,2.05rem);}
+  .datestr{color:var(--gray-muted);font-size:.95rem;}
+  nav.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 22px;}
+  .tab{font-family:"Plus Jakarta Sans",sans-serif;font-weight:600;font-size:.92rem;background:var(--white);color:var(--navy);border:1px solid var(--gray-line);border-radius:999px;padding:9px 16px;cursor:pointer;transition:var(--t),background 150ms ease,color 150ms ease;}
+  .tab:hover{transform:translateY(-2px);box-shadow:var(--hover-shadow);}
+  .tab[aria-selected="true"]{background:var(--navy);color:#fff;border-color:var(--navy);}
+  .tab:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
+  .tab .badge{display:inline-block;margin-left:6px;background:var(--navy-tint);color:var(--navy);border-radius:999px;font-size:.72rem;padding:0 7px;font-weight:700;}
+  .tab[aria-selected="true"] .badge{background:rgba(255,255,255,.22);color:#fff;}
+  .tab .lockico{margin-left:6px;font-size:.8rem;opacity:.7;}
+  .card{background:var(--white);border:1px solid var(--gray-line);border-radius:12px;padding:18px;box-shadow:var(--rest-shadow);transition:var(--t);}
+  .card.lift:hover{transform:translateY(-2px);box-shadow:var(--hover-shadow);}
+  button{font-family:inherit;}
+  .btn{font-family:"Plus Jakarta Sans",sans-serif;font-weight:600;font-size:.92rem;background:var(--navy);color:#fff;border:1px solid var(--navy);border-radius:8px;padding:9px 16px;cursor:pointer;transition:var(--t),background 150ms ease;}
+  .btn:hover{background:var(--navy-deep);transform:translateY(-2px);box-shadow:var(--hover-shadow);}
+  .btn.gold{background:var(--white);border:1px solid var(--gold);color:var(--navy);box-shadow:var(--gold-shadow);}
+  .btn.gold:hover{background:var(--white);color:var(--navy);transform:translateY(-2px);box-shadow:var(--gold-shadow-hi);}
+  .btn.ghost{background:var(--white);color:var(--navy);}
+  .btn.ghost:hover{background:var(--navy-tint);}
+  .btn.terra{background:var(--terra);border-color:var(--terra);color:#fff;}
+  .btn.terra:hover{background:var(--terra-dark);}
+  .btn.sm{padding:5px 11px;font-size:.82rem;border-radius:7px;}
+  .btn.big{padding:13px 24px;font-size:1.02rem;border-radius:10px;}
+  .btn:focus-visible,.icon-btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none;}
+  .icon-btn{background:transparent;border:1px solid transparent;border-radius:7px;cursor:pointer;color:var(--gray-muted);padding:4px 8px;font-size:1rem;line-height:1;transition:background 150ms ease,color 150ms ease;}
+  .icon-btn:hover{background:var(--navy-tint);color:var(--navy);}
+  label{font-size:.85rem;font-weight:600;color:var(--navy);display:block;margin-bottom:4px;}
+  input[type=text],input[type=time],input[type=date],input[type=number],select,textarea{font-family:inherit;font-size:.95rem;color:var(--navy);background:var(--white);border:1px solid var(--gray-line);border-radius:8px;padding:9px 11px;width:100%;}
+  textarea{resize:vertical;min-height:60px;}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;}
+  .row > div{flex:1;min-width:120px;}
+  .inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .bucket-pill{display:inline-flex;align-items:center;gap:6px;font-size:.75rem;font-weight:700;font-family:"DM Sans",sans-serif;text-transform:uppercase;letter-spacing:.06em;padding:3px 10px;border-radius:999px;border:1px solid;white-space:nowrap;}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;}
+  .b-teaching{color:var(--navy);border-color:var(--navy);} .b-teaching .dot{background:var(--navy);}
+  .b-business{color:var(--gold-deep);border-color:var(--gold);} .b-business .dot{background:var(--gold);}
+  .b-personal{color:var(--terra-dark);border-color:var(--terra);} .b-personal .dot{background:var(--terra);}
+  .b-admin{color:#3c4a52;border-color:#7d8a91;} .b-admin .dot{background:#7d8a91;}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+  .filter{font-size:.85rem;font-weight:600;background:var(--white);border:1px solid var(--gray-line);color:var(--navy);border-radius:999px;padding:6px 14px;cursor:pointer;transition:background 150ms ease,color 150ms ease;}
+  .filter[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy);}
+  .filter:hover{background:var(--navy-tint);}
+  .filter[aria-pressed="true"]:hover{background:var(--navy-deep);}
+  .goal{border:1px solid var(--gray-line);border-radius:10px;margin-bottom:12px;background:var(--white);box-shadow:var(--rest-shadow);overflow:hidden;}
+  .goal.recharge{border-color:var(--terra);}
+  .goal-head{display:flex;align-items:center;gap:10px;padding:13px 15px;cursor:pointer;flex-wrap:wrap;}
+  .goal-head:hover{background:var(--navy-tint);}
+  .goal-title{font-weight:700;font-family:"Plus Jakarta Sans";color:var(--navy);flex:1;min-width:160px;}
+  .caret{transition:transform 200ms ease;color:var(--gray-muted);font-size:.8rem;}
+  .goal[data-open="true"] .caret{transform:rotate(90deg);}
+  .goal-body{padding:0 15px 14px;display:none;}
+  .goal[data-open="true"] .goal-body{display:block;}
+  .short{padding:8px 0 8px 2px;margin:10px 0;}
+  .short-title{font-weight:600;color:var(--terra-dark);margin-bottom:6px;}
+  .progress{height:6px;border-radius:4px;background:var(--navy-tint);overflow:hidden;margin-top:7px;}
+  .progress > span{display:block;height:100%;background:var(--gold);}
+  ul.tasks{list-style:none;margin:6px 0 0;padding:0;}
+  .task{display:flex;align-items:center;gap:11px;padding:9px 11px;border:1px solid var(--gray-line);border-radius:8px;margin-bottom:7px;background:var(--white);transition:var(--t),background 150ms ease;}
+  .task:hover{transform:translateY(-2px);box-shadow:var(--hover-shadow);}
+  .task.locked{border-style:dashed;border-color:var(--gray-line);color:var(--gray-muted);}
+  .task.unlocked{border:1px solid var(--gold);}
+  .task.completed{border:1px solid var(--navy);background:var(--navy-tint);}
+  .task.completed .task-title{text-decoration:line-through;color:var(--navy);}
+  .task-title{flex:1;font-size:.95rem;}
+  .task-meta{font-size:.78rem;color:var(--gray-muted);display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .rollchip{font-size:.7rem;font-family:"DM Sans";text-transform:uppercase;letter-spacing:.06em;color:var(--gold-deep);border:1px solid var(--gold);border-radius:999px;padding:1px 7px;font-weight:700;}
+  .duechip{font-size:.7rem;font-family:"DM Sans";text-transform:uppercase;letter-spacing:.06em;border-radius:999px;padding:1px 8px;font-weight:700;border:1px solid;white-space:nowrap;}
+  .duechip.overdue{color:#fff;background:var(--terra-dark);border-color:var(--terra-dark);}
+  .duechip.soon{color:var(--terra-dark);background:#fff;border-color:var(--terra);}
+  .duechip.later{color:var(--gray-muted);background:#fff;border-color:var(--gray-line);}
+  .chk{appearance:none;-webkit-appearance:none;width:20px;height:20px;border:2px solid var(--gray-line);border-radius:5px;cursor:pointer;flex:none;position:relative;background:var(--white);transition:border-color 150ms;}
+  .chk:hover{border-color:var(--navy);}
+  .chk:checked{background:var(--navy);border-color:var(--navy);}
+  .chk:checked::after{content:"";position:absolute;left:5px;top:1px;width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);}
+  .star{font-size:1.1rem;line-height:1;}
+  .star[aria-pressed="true"]{color:var(--gold);}
+  .star[aria-pressed="false"]{color:var(--gray-line);}
+  .today-count{font-family:"Plus Jakarta Sans";font-weight:800;color:var(--navy);font-size:2.4rem;line-height:1;}
+  .empty{text-align:center;padding:42px 20px;color:var(--gray-muted);}
+  .empty .big{font-size:1.15rem;color:var(--navy);font-weight:600;margin-bottom:6px;}
+  .focus-grid{display:grid;grid-template-columns:1fr;gap:18px;}
+  @media(min-width:820px){.focus-grid{grid-template-columns:1fr 1fr;}}
+  .block{display:flex;align-items:center;gap:12px;padding:11px 13px;border:1px solid var(--gray-line);border-radius:9px;margin-bottom:8px;background:var(--white);transition:var(--t);}
+  .block.lift:hover{transform:translateY(-2px);box-shadow:var(--hover-shadow);}
+  .block.event{background:var(--navy-tint);border-color:var(--navy);}
+  .block.brk{border-style:dashed;}
+  .block-time{font-variant-numeric:tabular-nums;font-weight:700;color:var(--navy);font-size:.9rem;white-space:nowrap;min-width:150px;}
+  .block-label{flex:1;font-size:.92rem;}
+  .block-tag{font-size:.72rem;font-family:"DM Sans";text-transform:uppercase;letter-spacing:.08em;color:var(--gray-muted);}
+  .evt-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--navy-tint);}
+  .evt-row:last-child{border-bottom:none;}
+  .evt-time{font-variant-numeric:tabular-nums;font-weight:700;font-size:.85rem;min-width:150px;}
+  .hint{font-size:.82rem;color:var(--gray-muted);}
+  .stack > * + *{margin-top:14px;}
+  .spread{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+  .pill-count{background:var(--navy-tint);color:var(--navy);border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:700;}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;}
+  .divider{height:1px;background:var(--gray-line);margin:14px 0;border:none;}
+  details.adder{margin-top:10px;}
+  details.adder > summary{cursor:pointer;color:var(--terra-dark);font-weight:600;font-size:.9rem;list-style:none;}
+  details.adder > summary::-webkit-details-marker{display:none;}
+  details.adder > summary:hover{color:var(--terra);}
+  details.adder[open] > summary{margin-bottom:10px;}
+  .nudge{border:1px solid var(--terra);background:var(--white);border-radius:10px;padding:13px 15px;margin-bottom:16px;}
+  .nudge.gold{border-color:var(--gold);}
+  .nudge .lora-em{color:var(--terra-dark);}
+  .view{display:none;} .view.active{display:block;}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:11px 18px;border-radius:10px;box-shadow:var(--hover-shadow);opacity:0;pointer-events:none;transition:opacity 220ms ease,transform 220ms ease;z-index:1200;font-size:.9rem;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;}
+  .stat{border:1px solid var(--gray-line);border-radius:10px;padding:14px;background:var(--white);}
+  .stat .num{font-family:"Plus Jakarta Sans";font-weight:800;font-size:1.7rem;color:var(--navy);line-height:1;}
+  .stat .lbl{font-size:.8rem;color:var(--gray-muted);margin-top:4px;}
+  /* bar chart */
+  .bars{display:flex;align-items:flex-end;gap:10px;height:130px;padding-top:6px;}
+  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;}
+  .bar{width:100%;max-width:46px;background:var(--gold);border-radius:6px 6px 0 0;min-height:3px;transition:height 200ms ease;}
+  .bar.cur{background:var(--navy);}
+  .bar-val{font-size:.78rem;font-weight:700;color:var(--navy);margin-bottom:4px;}
+  .bar-lbl{font-size:.72rem;color:var(--gray-muted);margin-top:5px;text-align:center;}
+  /* horizontal bucket bars */
+  .hbar-row{display:grid;grid-template-columns:120px 1fr 70px;align-items:center;gap:10px;margin-bottom:9px;}
+  .hbar-track{background:var(--navy-tint);border-radius:6px;height:16px;overflow:hidden;}
+  .hbar-fill{height:100%;border-radius:6px;}
+  .hbar-fill.teaching{background:var(--navy);} .hbar-fill.business{background:var(--gold);} .hbar-fill.personal{background:var(--terra);} .hbar-fill.admin{background:#7d8a91;}
+  .hbar-num{font-size:.82rem;font-weight:700;text-align:right;}
+  /* planning proposal */
+  .day-card{border:1px solid var(--gray-line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:var(--white);}
+  .day-card h4{margin:0 0 8px;font-family:"Plus Jakarta Sans";color:var(--navy);font-size:.98rem;}
+  .day-card .cap{font-size:.76rem;color:var(--gray-muted);font-weight:600;}
+  .prop-task{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:.9rem;}
+  .lockpanel{text-align:center;padding:40px 22px;}
+  .lockpanel .lock-ico{font-size:2.2rem;}
+  /* ============ FOCUS MODE OVERLAY ============ */
+  .focusmode{position:fixed;inset:0;background:var(--navy-deep);color:var(--cream);z-index:1100;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px 20px;overflow:auto;}
+  .focusmode.on{display:flex;}
+  .fm-top{position:absolute;top:16px;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:0 18px;}
+  .fm-exit{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600;font-family:"Plus Jakarta Sans";}
+  .fm-exit:hover{background:rgba(255,255,255,.12);}
+  .fm-exit:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
+  .fm-eyebrow{font-family:"DM Sans";text-transform:uppercase;letter-spacing:.14em;font-size:.78rem;color:var(--gold);font-weight:700;}
+  .fm-phase{font-family:"DM Sans";text-transform:uppercase;letter-spacing:.16em;font-size:.85rem;font-weight:700;margin-bottom:6px;}
+  .fm-phase.work{color:var(--gold);}
+  .fm-phase.brk{color:#cdb27e;}
+  .fm-task{font-family:"Plus Jakarta Sans";font-weight:800;font-size:clamp(1.5rem,4vw,2.5rem);max-width:760px;line-height:1.18;margin:6px auto 4px;}
+  .fm-goal{color:rgba(245,241,232,.82);font-size:1.02rem;margin-bottom:14px;}
+  .fm-goal .fm-bk{font-style:normal;}
+  .fm-clock{font-family:"Plus Jakarta Sans";font-weight:800;font-size:clamp(3.4rem,11vw,5.6rem);letter-spacing:.02em;font-variant-numeric:tabular-nums;line-height:1;}
+  .fm-ring circle{fill:none;stroke-width:10;}
+  .fm-ring .bg{stroke:rgba(255,255,255,.18);}
+  .fm-ring .fg{stroke:var(--gold);stroke-linecap:round;transition:stroke-dashoffset 1s linear;}
+  .fm-ringwrap{position:relative;width:230px;height:230px;margin:4px auto;}
+  .fm-ring{width:230px;height:230px;}
+  .fm-ringinner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .fm-controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px;}
+  .fm-btn{font-family:"Plus Jakarta Sans";font-weight:600;border-radius:9px;padding:11px 20px;cursor:pointer;border:1px solid var(--gold);background:var(--white);color:var(--navy);font-size:.95rem;box-shadow:var(--gold-shadow);transition:var(--t),background 150ms ease;}
+  .fm-btn:hover{background:var(--white);color:var(--navy);transform:translateY(-2px);box-shadow:var(--gold-shadow-hi);}
+  .fm-btn.line{background:transparent;color:var(--cream);border-color:rgba(245,241,232,.5);box-shadow:none;}
+  .fm-btn.line:hover{background:rgba(255,255,255,.12);}
+  .fm-btn:focus-visible{outline:3px solid #fff;outline-offset:2px;}
+  .fm-upnext{margin-top:18px;color:rgba(255,255,255,.7);font-size:.9rem;}
+  .fm-upnext strong{color:#fff;font-weight:600;}
+  .fm-runmeter{margin-top:10px;font-size:.82rem;color:rgba(255,255,255,.7);}
+  .fm-dots{display:inline-flex;gap:5px;margin-left:6px;vertical-align:middle;}
+  .fm-dots i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.3);display:inline-block;}
+  .fm-dots i.fill{background:var(--gold);}
+  .fm-choices{display:none;max-width:560px;width:100%;}
+  .fm-choices.on{display:block;}
+  .fm-choice{display:block;width:100%;text-align:left;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.06);color:#fff;border-radius:11px;padding:14px 16px;margin-bottom:10px;cursor:pointer;transition:background 150ms ease,border-color 150ms ease;}
+  .fm-choice:hover{background:rgba(255,255,255,.14);}
+  .fm-choice:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
+  .fm-choice.suggested{border-color:var(--gold);background:rgba(184,146,74,.18);}
+  .fm-choice .ct{font-family:"Plus Jakarta Sans";font-weight:700;font-size:1.02rem;}
+  .fm-choice .cs{font-size:.85rem;color:rgba(255,255,255,.78);margin-top:3px;}
+  .fm-choice .tagsug{font-size:.72rem;font-family:"DM Sans";text-transform:uppercase;letter-spacing:.08em;color:var(--gold);font-weight:700;float:right;}
+  .fm-choice[disabled]{opacity:.4;cursor:not-allowed;}
+  .fm-runline{color:rgba(245,241,232,.88);margin-bottom:14px;}
+  @media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important;} .fm-ring .fg{transition:none !important;}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+
+<div class="wrap" id="appWrap">
+  <header class="app">
+    <div class="title-block">
+      <span class="brand-lockup" aria-label="Personal OS, Sharilyn Rennie">
+        <svg viewBox="40 10 125 148" role="img" aria-hidden="true" focusable="false">
+          <g transform="translate(0,18)">
+            <g transform="translate(60,0) rotate(8 0 130)"><circle cx="0" cy="20" r="10" fill="#0B1530"/><path d="M 0,32 C -10,32 -16,36 -16,42 C -16,55 -13,68 -11,82 C -10,100 -12,118 -14,130 L 14,130 C 12,118 10,100 11,82 C 13,68 16,55 16,42 C 16,36 10,32 0,32 Z" fill="#0B1530"/></g>
+            <g transform="translate(100,0)"><circle cx="0" cy="10" r="11" fill="#8B3A2E"/><path d="M 0,22 C -11,22 -17,26 -17,34 C -17,52 -14,70 -12,86 C -11,108 -13,122 -15,132 L 15,132 C 13,122 11,108 12,86 C 14,70 17,52 17,34 C 17,26 11,22 0,22 Z" fill="#8B3A2E"/></g>
+            <g transform="translate(140,0) rotate(-8 0 130)"><circle cx="0" cy="20" r="10" fill="#C9A14A"/><path d="M 0,32 C -10,32 -16,36 -16,42 C -16,55 -13,68 -11,82 C -10,100 -12,118 -14,130 L 14,130 C 12,118 10,100 11,82 C 13,68 16,55 16,42 C 16,36 10,32 0,32 Z" fill="#C9A14A"/></g>
+          </g>
+        </svg>
+        <span class="logo-text">
+          <span class="logo-title">Personal <span class="logo-accent">OS</span></span>
+          <span class="logo-sub">Sharilyn Rennie</span>
+        </span>
+      </span>
+      <h1 id="greeting">Today</h1>
+      <div class="datestr" id="dateStr"></div>
+    </div>
+    <div class="inline">
+      <button class="btn ghost sm" id="exportBtn" title="Download a backup of all your data">Backup</button>
+      <button class="btn ghost sm" id="importBtn" title="Restore from a backup file">Restore</button>
+      <input type="file" id="importFile" accept="application/json" class="sr-only" aria-hidden="true" tabindex="-1">
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Main views">
+    <button class="tab" role="tab" id="tab-today" aria-controls="view-today" aria-selected="true">Today</button>
+    <button class="tab" role="tab" id="tab-focus" aria-controls="view-focus" aria-selected="false">Focus</button>
+    <button class="tab" role="tab" id="tab-parking" aria-controls="view-parking" aria-selected="false">Parking Lot <span class="badge" id="parkBadge">0</span></button>
+    <button class="tab" role="tab" id="tab-done" aria-controls="view-done" aria-selected="false">Done</button>
+    <button class="tab" role="tab" id="tab-goals" aria-controls="view-goals" aria-selected="false">Goals <span class="lockico" id="goalsLock" aria-hidden="true"></span></button>
+    <button class="tab" role="tab" id="tab-planning" aria-controls="view-planning" aria-selected="false">Planning <span class="lockico" id="planningLock" aria-hidden="true"></span></button>
+  </nav>
+
+  <main id="main">
+
+    <!-- ================= TODAY ================= -->
+    <section class="view active" id="view-today" role="tabpanel" aria-labelledby="tab-today" tabindex="0">
+      <div id="todayBanners"></div>
+      <div class="card lift" style="margin-bottom:16px">
+        <div class="spread">
+          <div>
+            <p class="eyebrow">What needs to happen today</p>
+            <div><span class="today-count" id="todayCount">0</span> <span class="lora-em" id="todayCountLabel">tasks left for today</span></div>
+          </div>
+          <button class="btn gold big" id="goFocus">Enter Focus Mode</button>
+        </div>
+        <p class="hint" style="margin:10px 0 0">Just today. The backlog and the bigger picture live in Planning, which you open once a week, so you do not carry the whole month around.</p>
+      </div>
+      <div class="card lift">
+        <div class="spread" style="margin-bottom:6px">
+          <h2 style="margin:0">Today's list</h2>
+          <span class="pill-count" id="todayDoneCount">0 done</span>
+        </div>
+        <div aria-live="polite" id="todayList"></div>
+        <details class="adder">
+          <summary>+ Quick add a task for today</summary>
+          <div class="row">
+            <div style="flex:2"><label for="qaTitle">Task</label><input type="text" id="qaTitle" placeholder="e.g. Grade the lab quizzes"></div>
+            <div><label for="qaBucket">Bucket</label><select id="qaBucket"></select></div>
+            <div style="flex:0 0 auto"><label for="qaPomo">Pomodoros</label><input type="number" id="qaPomo" min="1" max="12" value="1" style="width:84px"></div>
+            <div style="flex:0 0 auto"><label for="qaDue">Due date (optional)</label><input type="date" id="qaDue"></div>
+            <div style="flex:0 0 auto"><button class="btn" id="qaAdd">Add</button></div>
+          </div>
+        </details>
+      </div>
+
+      <div class="card lift" id="suggestCard" style="display:none;margin-top:16px">
+        <div class="spread" style="margin-bottom:4px">
+          <h2 style="margin:0">Worthy goals this week</h2>
+          <span class="hint">Optimizing the long game</span>
+        </div>
+        <p class="hint" style="margin:0 0 6px">A gentle rotation across money, health, home, teaching, business, and the people you care about. Accept what fits, shuffle for another idea, or skip it. No pressure.</p>
+        <div id="suggestList" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ================= FOCUS ================= -->
+    <section class="view" id="view-focus" role="tabpanel" aria-labelledby="tab-focus" tabindex="0" hidden>
+      <div class="card lift" style="margin-bottom:16px">
+        <div class="spread">
+          <div><p class="eyebrow">Focus Mode</p><h2 style="margin:0">Run your day one block at a time</h2></div>
+          <button class="btn gold big" id="enterFocusBtn">Enter Focus Mode</button>
+        </div>
+        <p class="hint" style="margin:10px 0 0">Focus Mode hides everything except the task you are on, the timer, and what is up next. Plan the shape of your day below, or just enter and start.</p>
+      </div>
+      <div class="focus-grid">
+        <div class="stack">
+          <div class="card lift">
+            <h2>Today's schedule</h2>
+            <p class="hint">Add the meetings already on your calendar today. The planner lays focus blocks into the gaps between them.</p>
+            <div id="eventList" aria-live="polite" style="margin:12px 0"></div>
+            <details class="adder" open>
+              <summary>+ Add an event</summary>
+              <div class="row">
+                <div style="flex:2"><label for="evTitle">Event</label><input type="text" id="evTitle" placeholder="e.g. Department meeting"></div>
+                <div style="flex:0 0 auto"><label for="evStart">Start</label><input type="time" id="evStart"></div>
+                <div style="flex:0 0 auto"><label for="evEnd">End</label><input type="time" id="evEnd"></div>
+                <div style="flex:0 0 auto"><button class="btn" id="evAdd">Add</button></div>
+              </div>
+            </details>
+          </div>
+          <div class="card lift">
+            <h2>Focus settings</h2>
+            <div class="row" style="margin-top:10px">
+              <div><label for="setDayStart">Day start</label><input type="time" id="setDayStart" value="08:00"></div>
+              <div><label for="setDayEnd">Day end</label><input type="time" id="setDayEnd" value="17:00"></div>
+              <div><label for="setWork">Focus min</label><input type="number" id="setWork" min="10" max="60" value="25"></div>
+              <div><label for="setBreak">Break min</label><input type="number" id="setBreak" min="3" max="30" value="5"></div>
+            </div>
+            <div class="row" style="margin-top:12px;align-items:flex-end">
+              <div style="max-width:280px"><label for="setRun">Deep-work run (Pomodoros on one task before a rotation is suggested)</label><input type="number" id="setRun" min="1" max="6" value="2"></div>
+              <div style="flex:0 0 auto"><button class="btn ghost sm" id="saveSettings">Save settings</button></div>
+            </div>
+            <p class="hint" style="margin-top:10px">Set the run to 1 for a choice after every Pomodoro, or 3 for longer stretches before a nudge to switch buckets.</p>
+          </div>
+        </div>
+        <div class="card lift">
+          <div class="spread"><h2 style="margin:0">Day plan</h2><span class="pill-count" id="planMeta">no plan yet</span></div>
+          <div class="inline" style="margin:12px 0">
+            <button class="btn gold" id="buildBtn">Build my day</button>
+            <button class="btn ghost sm" id="clearPlanBtn">Clear plan</button>
+          </div>
+          <div id="planList" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PARKING LOT ================= -->
+    <section class="view" id="view-parking" role="tabpanel" aria-labelledby="tab-parking" tabindex="0" hidden>
+      <p class="eyebrow">Get it out of your head</p>
+      <h2>Parking Lot</h2>
+      <p class="hint" style="margin:0 0 14px">Anything you do not want to lose but do not want cluttering Today. Capture it here during the week, then sort it on Planning Day.</p>
+      <div class="card lift">
+        <div class="row">
+          <div style="flex:3"><label for="pkText">Capture anything</label><input type="text" id="pkText" placeholder="A thought, an errand, an idea, a someday item"></div>
+          <div><label for="pkBucket">Bucket</label><select id="pkBucket"></select></div>
+          <div style="flex:0 0 auto"><button class="btn" id="pkAdd">Park it</button></div>
+        </div>
+        <hr class="divider">
+        <div id="parkingList" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ================= DONE LOG ================= -->
+    <section class="view" id="view-done" role="tabpanel" aria-labelledby="tab-done" tabindex="0" hidden>
+      <div class="spread" style="margin-bottom:6px">
+        <div><p class="eyebrow">Proof you are moving</p><h2 style="margin:0">What you accomplished</h2></div>
+        <button class="btn ghost sm" id="clearDoneBtn">Clear log</button>
+      </div>
+      <p class="hint" style="margin:0 0 14px">Every task you finish lands here. On a hard day, this is the screen to open.</p>
+      <div id="doneList" aria-live="polite"></div>
+    </section>
+
+    <!-- ================= GOALS (gated) ================= -->
+    <section class="view" id="view-goals" role="tabpanel" aria-labelledby="tab-goals" tabindex="0" hidden>
+      <div id="goalsGate"></div>
+      <div id="goalsContent">
+        <div class="spread" style="margin-bottom:6px">
+          <div><p class="eyebrow">Capture everything</p><h2 style="margin:0">Goals and tasks</h2></div>
+          <div class="inline">
+            <button class="btn ghost" id="addRechargeTop">+ Plan a Recharge</button>
+            <button class="btn gold" id="addGoalTop">+ New long-term goal</button>
+          </div>
+        </div>
+        <p class="hint" style="margin:0 0 14px">Long-term goal, then short-term goals under it, then the tasks. On Planning Day you give a goal a horizon and the app spreads its tasks across the weeks. Star a task to pull it into today by hand.</p>
+        <div class="filters" id="bucketFilters" role="group" aria-label="Filter by life bucket"></div>
+        <details class="adder card" id="newGoalPanel" style="margin-bottom:16px">
+          <summary>+ Add a long-term goal</summary>
+          <div class="row">
+            <div style="flex:2"><label for="ngTitle">Long-term goal</label><input type="text" id="ngTitle" placeholder="e.g. Ship MedMasters STAT Success modules 6 to 9"></div>
+            <div><label for="ngBucket">Bucket</label><select id="ngBucket"></select></div>
+            <div style="flex:0 0 auto"><button class="btn" id="ngAdd">Add goal</button></div>
+          </div>
+        </details>
+        <div id="goalsList"></div>
+      </div>
+    </section>
+
+    <!-- ================= PLANNING DAY (gated) ================= -->
+    <section class="view" id="view-planning" role="tabpanel" aria-labelledby="tab-planning" tabindex="0" hidden>
+      <div id="planningGate"></div>
+      <div id="planningContent">
+        <div class="spread" style="margin-bottom:6px">
+          <div><p class="eyebrow">Once a week, on purpose</p><h2 style="margin:0">Planning Day</h2></div>
+          <div class="inline">
+            <label for="setPlanDay" style="margin:0">Planning day</label>
+            <select id="setPlanDay" style="width:auto"><option value="5">Friday</option><option value="0">Sunday</option></select>
+            <label for="setCap" style="margin:0 0 0 8px">Tasks/day</label>
+            <input type="number" id="setCap" min="1" max="10" value="4" style="width:74px">
+            <button class="btn ghost sm" id="savePlanSettings">Save</button>
+          </div>
+        </div>
+        <p class="hint" style="margin:0 0 16px">This is the only screen that shows the bigger picture. First look back, then plan forward. After you approve a plan, those goals leave your daily view and resurface task by task on the right days.</p>
+
+        <div id="reviewRecharge"></div>
+
+        <!-- A) EVALUATE -->
+        <h3 style="margin-top:6px">Part one: evaluate last week</h3>
+        <div class="card lift" style="margin-bottom:14px">
+          <h3>At a glance</h3>
+          <div class="stat-grid" id="reviewStats"></div>
+        </div>
+        <div class="card lift" style="margin-bottom:14px">
+          <div class="spread"><h3 style="margin:0">Completion rate</h3><span class="hint">Partial counts. The rest rolls forward.</span></div>
+          <div class="bars" id="completionBars" role="img" aria-label="Weekly completion rate trend"></div>
+          <p class="hint" id="completionNote" style="margin-top:10px"></p>
+        </div>
+        <div class="card lift" style="margin-bottom:14px">
+          <h3>Across your four buckets this week</h3>
+          <div id="bucketBars"></div>
+        </div>
+        <div class="card lift" style="margin-bottom:22px">
+          <h3>Gentle suggestions</h3>
+          <div id="suggestions"></div>
+        </div>
+
+        <!-- B) PLAN AHEAD -->
+        <h3>Part two: plan ahead</h3>
+        <div class="card lift" style="margin-bottom:14px">
+          <div class="spread"><h3 style="margin:0">Triage the Parking Lot</h3><span class="pill-count" id="parkReviewCount">0</span></div>
+          <p class="hint" style="margin-top:6px">Everything you captured during the week, in one place. For each one, decide now: make it a task (it joins the plan below), send it to today, or leave it parked. This is where parked ideas get implemented or wait, so nothing is forgotten and nothing distracts you mid-week.</p>
+          <div id="parkReview"></div>
+        </div>
+        <div class="card lift" style="margin-bottom:14px">
+          <p class="hint" style="margin-top:0">Set a horizon on each goal (how many weeks to finish it over), then let the app propose how to spread the tasks. It balances the daily load, spreads the four buckets so none dominates, and works around any events you have added. You approve or adjust.</p>
+          <div id="horizonList"></div>
+          <div class="inline" style="margin-top:14px">
+            <button class="btn gold" id="proposeBtn">Propose my plan</button>
+            <button class="btn ghost sm" id="clearSchedBtn">Unschedule everything</button>
+          </div>
+        </div>
+        <div class="card lift" id="proposalCard" style="margin-bottom:22px;display:none">
+          <div class="spread"><h3 style="margin:0">Proposed distribution</h3><span class="pill-count" id="proposalMeta"></span></div>
+          <p class="hint" id="proposalLead"></p>
+          <div id="proposalList"></div>
+          <div class="inline" style="margin-top:14px">
+            <button class="btn gold" id="approveBtn">Approve plan</button>
+            <button class="btn ghost sm" id="cancelProposalBtn">Cancel</button>
+          </div>
+        </div>
+
+        <!-- Worthy goals rotation -->
+        <div class="card lift" style="margin-bottom:14px">
+          <div class="spread"><h3 style="margin:0">Worthy goals rotation</h3><button class="btn ghost sm" id="regenSuggest">Refresh this week</button></div>
+          <p class="hint" style="margin-top:6px">How many times a week each theme surfaces a suggestion on Today, and the idea pool it draws from. Set a theme to 0 to pause it. Edit the lists freely.</p>
+          <div id="suggestAdmin"></div>
+        </div>
+
+        <!-- Daily routines -->
+        <div class="card lift" style="margin-bottom:14px">
+          <h3>Daily routines</h3>
+          <p class="hint" style="margin-top:6px">Recurring checks that drop into Today automatically. Weekday routines skip the weekend. The weekend reminder keeps your email boundary visible.</p>
+          <div id="routinesAdmin"></div>
+          <details class="adder">
+            <summary>+ Add a routine</summary>
+            <div class="row">
+              <div style="flex:2"><label for="rtText">Routine</label><input type="text" id="rtText" placeholder="e.g. Check office-hours messages"></div>
+              <div><label for="rtBucket">Bucket</label><select id="rtBucket"></select></div>
+              <div><label for="rtWhen">When</label><select id="rtWhen"><option value="weekdays">Weekdays</option><option value="daily">Every day</option></select></div>
+              <div style="flex:0 0 auto"><button class="btn" id="rtAdd">Add</button></div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Key dates -->
+        <div class="card lift" style="margin-bottom:14px">
+          <h3>Key dates and student reminders</h3>
+          <p class="hint" style="margin-top:6px">Drop dates, withdrawal deadlines, exam dates, anything you want surfaced ahead of time. These appear on Today as they approach so you can remind students in time.</p>
+          <div id="keyDatesAdmin"></div>
+          <details class="adder" open>
+            <summary>+ Add a key date</summary>
+            <div class="row">
+              <div style="flex:2"><label for="kdLabel">What</label><input type="text" id="kdLabel" placeholder="e.g. Last day to drop without a W"></div>
+              <div style="flex:0 0 auto"><label for="kdDate">Date</label><input type="date" id="kdDate"></div>
+              <div style="flex:2"><label for="kdNote">Note (optional)</label><input type="text" id="kdNote" placeholder="e.g. Announce in class and on the forum"></div>
+              <div style="flex:0 0 auto"><button class="btn" id="kdAdd">Add</button></div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Reflection -->
+        <div class="card lift">
+          <h3>Weekly reflection</h3>
+          <p class="hint">Three short prompts. Saved locally, just for you.</p>
+          <div class="stack" style="margin-top:10px">
+            <div><label for="rfWin">What went well</label><textarea id="rfWin"></textarea></div>
+            <div><label for="rfStuck">What got stuck or neglected</label><textarea id="rfStuck"></textarea></div>
+            <div><label for="rfNext">The one thing that matters most next week</label><textarea id="rfNext"></textarea></div>
+            <div class="inline"><button class="btn gold" id="saveReview">Save reflection</button><span class="hint" id="reviewSaved"></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ============ FOCUS MODE OVERLAY ============ -->
+<div class="focusmode" id="focusMode" role="dialog" aria-modal="true" aria-label="Focus Mode" aria-hidden="true">
+  <div class="fm-top"><span class="fm-eyebrow">Focus Mode</span><button class="fm-exit" id="fmExit">Exit Focus Mode</button></div>
+  <div id="fmRun" style="width:100%;max-width:760px">
+    <div class="fm-phase work" id="fmPhase">Focus</div>
+    <div class="fm-task" id="fmTask">Ready when you are</div>
+    <div class="fm-goal" id="fmGoal"></div>
+    <div class="fm-ringwrap">
+      <svg class="fm-ring" viewBox="0 0 230 230" aria-hidden="true">
+        <circle class="bg" cx="115" cy="115" r="100"></circle>
+        <circle class="fg" id="fmRing" cx="115" cy="115" r="100" transform="rotate(-90 115 115)"></circle>
+      </svg>
+      <div class="fm-ringinner"><div class="fm-clock" id="fmClock" role="timer" aria-live="off">25:00</div></div>
+    </div>
+    <div class="fm-runmeter" id="fmRunMeter" aria-live="polite"></div>
+    <div class="fm-controls">
+      <button class="fm-btn" id="fmStart">Start</button>
+      <button class="fm-btn line" id="fmPause" disabled>Pause</button>
+      <button class="fm-btn line" id="fmDone">Mark task done</button>
+      <button class="fm-btn line" id="fmSkip">End block</button>
+    </div>
+    <div class="fm-upnext" id="fmUpNext" aria-live="polite"></div>
+  </div>
+  <div class="fm-choices" id="fmChoices" aria-live="polite">
+    <div class="fm-phase brk">Pomodoro complete</div>
+    <div class="fm-runline" id="fmChoiceLead">Nice. What next?</div>
+    <button class="fm-choice" id="chSame"><span class="tagsug" id="tagSame"></span><span class="ct">Continue this task</span><span class="cs" id="chSameSub">Stay in the groove.</span></button>
+    <button class="fm-choice" id="chGoal"><span class="tagsug" id="tagGoal"></span><span class="ct">Same goal, different part</span><span class="cs" id="chGoalSub">Work another piece of the same goal.</span></button>
+    <button class="fm-choice" id="chRotate"><span class="tagsug" id="tagRotate"></span><span class="ct">Rotate to a different bucket</span><span class="cs" id="chRotateSub">Give a neglected area some time.</span></button>
+    <div class="inline" style="justify-content:center;margin-top:6px"><button class="fm-btn line" id="chBreakToggle">Take the break first</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var BUCKETS=[
+    {id:"teaching",label:"Teaching",cls:"b-teaching"},
+    {id:"business",label:"Business",cls:"b-business"},
+    {id:"personal",label:"Personal",cls:"b-personal"},
+    {id:"admin",label:"Admin",cls:"b-admin"}
+  ];
+  function bucketOf(id){for(var i=0;i<BUCKETS.length;i++){if(BUCKETS[i].id===id)return BUCKETS[i];}return BUCKETS[3];}
+
+  var KEY="pmos_v3";
+  var DAY_MS=86400000;
+  var state=load();
+  var bigPictureUnlocked=false; // session override for opening Goals/Planning off-day
+  var pendingProposal=null;
+
+  function blankState(){
+    return {
+      goals:[], looseTasks:[], parking:[], doneLog:[], events:{}, plan:null,
+      settings:{dayStart:"08:00",dayEnd:"17:00",work:25,brk:5,runLength:2,planningDay:5,capacityPerDay:4},
+      review:{win:"",stuck:"",next:"",savedTs:0},
+      history:{}, lastRecharge:0, filter:"all", rotateIdx:0, lastRollover:"",
+      suggest:defaultSuggest(), routines:defaultRoutines(), routineGen:"", keyDates:[]
+    };
+  }
+  function defaultSuggest(){
+    return {plan:null, themes:[
+      {id:"financial",label:"Financial",bucket:"personal",perWeek:2,items:[
+        "Update or create this month's budget",
+        "Hunt down and cancel one unwanted subscription",
+        "Set or revisit one financial goal",
+        "Research one savings or investing question",
+        "Read a chapter of a finance book, or hear a finance podcast",
+        "Review progress toward retirement savings",
+        "Spend 25 minutes gathering tax documents",
+        "Check in on this year's tax filing status",
+        "Take one step on the house or condo plan",
+        "Review last week's spending for surprises",
+        "Prep questions for, or book, a financial advisor"
+      ]},
+      {id:"health",label:"Health",bucket:"personal",perWeek:2,items:[
+        "Move your body for 30 minutes",
+        "Book or follow up on the labs you already paid for",
+        "Set or revisit one health goal",
+        "Plan a few healthy meals for the days ahead",
+        "Take a real walk with the dog",
+        "Protect a wind-down routine tonight",
+        "Step away from the screen and drink some water"
+      ]},
+      {id:"home",label:"Home & order",bucket:"admin",perWeek:1,items:[
+        "Minimalism Monday: clear one bag of things you do not use",
+        "Organize the closet, one section",
+        "Clean and reset the car",
+        "Tackle one shelf of the storage unit",
+        "Declutter one drawer or surface",
+        "Handle one nagging household errand",
+        "Reset one room to calm"
+      ]},
+      {id:"teaching",label:"Teaching growth",bucket:"teaching",perWeek:1,items:[
+        "Sketch one piece of a future course",
+        "Advance one course project",
+        "Draft a page of the workbook",
+        "Build one small digital-product asset",
+        "Learn one new tech or social-media skill (25 min)"
+      ]},
+      {id:"business",label:"Business",bucket:"business",perWeek:1,items:[
+        "Move one side hustle forward",
+        "Outline a new digital product",
+        "Reach out to one person in your network",
+        "Review one number that matters in the business"
+      ]},
+      {id:"connection",label:"Connection",bucket:"personal",perWeek:1,items:[
+        "Reach out to a friend",
+        "Plan time with people you care about",
+        "Meet or reconnect with someone new"
+      ]}
+    ]};
+  }
+  function defaultRoutines(){
+    return [
+      {id:uid(),text:"Check and triage email",bucket:"admin",when:"weekdays"},
+      {id:uid(),text:"Check the course forum",bucket:"teaching",when:"weekdays"}
+    ];
+  }
+  function normalize(d){
+    var b=blankState();
+    d.goals=d.goals||[]; d.looseTasks=d.looseTasks||[]; d.parking=d.parking||[];
+    d.doneLog=d.doneLog||[]; d.events=d.events||{}; d.plan=d.plan||null;
+    d.settings=Object.assign({},b.settings,d.settings||{});
+    d.review=Object.assign({},b.review,d.review||{});
+    d.history=d.history||{};
+    if(typeof d.lastRecharge!=="number")d.lastRecharge=0;
+    if(!d.filter)d.filter="all"; if(typeof d.rotateIdx!=="number")d.rotateIdx=0;
+    if(typeof d.lastRollover!=="string")d.lastRollover="";
+    if(!d.suggest||!Array.isArray(d.suggest.themes))d.suggest=defaultSuggest();
+    if(typeof d.suggest.plan==="undefined")d.suggest.plan=null;
+    if(!Array.isArray(d.routines))d.routines=defaultRoutines();
+    if(typeof d.routineGen!=="string")d.routineGen="";
+    if(!Array.isArray(d.keyDates))d.keyDates=[];
+    // migrate task.today -> task.sched
+    function fix(t){ if(t.today && !t.sched){ t.sched=todayKey(); } if(typeof t.horizon!=="undefined"){} }
+    d.goals.forEach(function(g){ if(typeof g.horizon!=="number")g.horizon=2; g.shorts=g.shorts||[]; g.shorts.forEach(function(s){ s.tasks=s.tasks||[]; s.tasks.forEach(fix); }); });
+    d.looseTasks.forEach(fix);
+    return d;
+  }
+  function load(){
+    try{
+      var raw=localStorage.getItem(KEY);
+      if(raw) return normalize(JSON.parse(raw));
+      var old=localStorage.getItem("pmos_v2")||localStorage.getItem("pmos_v1");
+      if(old) return normalize(JSON.parse(old));
+    }catch(e){}
+    return seed();
+  }
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+
+  function seed(){
+    var s=blankState();var tk=todayKey();
+    s.goals=[
+      {id:uid(),bucket:"teaching",title:"Stay a calm week ahead on teaching",type:"long",open:true,horizon:3,shorts:[
+        {id:uid(),title:"Keep prep one week ahead",tasks:[
+          {id:uid(),title:"Draft next module materials",bucket:"teaching",pomo:2,done:false,sched:tk,locked:false},
+          {id:uid(),title:"Build the next review set",bucket:"teaching",pomo:3,done:false,sched:null,locked:false}
+        ]}
+      ]},
+      {id:uid(),bucket:"business",title:"Move the business forward",type:"long",open:false,horizon:4,shorts:[
+        {id:uid(),title:"Ship the next deliverable",tasks:[
+          {id:uid(),title:"Outline the next piece of work",bucket:"business",pomo:2,done:false,sched:tk,locked:false},
+          {id:uid(),title:"Draft the first full pass",bucket:"business",pomo:3,done:false,sched:null,locked:false}
+        ]}
+      ]},
+      {id:uid(),bucket:"personal",title:"Protect health and home rhythm",type:"long",open:false,horizon:2,shorts:[
+        {id:uid(),title:"Move daily, walk the dog",tasks:[
+          {id:uid(),title:"30 minute walk with the dog",bucket:"personal",pomo:1,done:false,sched:tk,locked:false}
+        ]}
+      ]},
+      {id:uid(),bucket:"admin",title:"Keep admin from piling up",type:"long",open:false,horizon:2,shorts:[
+        {id:uid(),title:"Inbox and paperwork",tasks:[
+          {id:uid(),title:"Clear the inbox to zero",bucket:"admin",pomo:1,done:false,sched:null,locked:false}
+        ]}
+      ]}
+    ];
+    s.parking=[
+      {id:uid(),text:"Look into a standing desk for the home office",bucket:"personal"},
+      {id:uid(),text:"Capture a quick idea here so it does not get lost",bucket:"admin"}
+    ];
+    return s;
+  }
+  function uid(){return Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);}
+
+  // ----- date -----
+  function pad(n){return n<10?"0"+n:""+n;}
+  function keyOf(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+  function todayKey(){return keyOf(new Date());}
+  function keyPlus(days){var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+days);return keyOf(d);}
+  function keyToDate(k){var p=k.split("-");return new Date(parseInt(p[0],10),parseInt(p[1],10)-1,parseInt(p[2],10));}
+  function fmtLongDate(){return new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});}
+  function fmtDayLabel(k){return keyToDate(k).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});}
+  function greetWord(){var h=new Date().getHours();return h<12?"Good morning":(h<17?"Good afternoon":"Good evening");}
+  // ----- due dates (hard deadlines) -----
+  function midnight(){var d=new Date();d.setHours(0,0,0,0);return d;}
+  function dueDays(due){if(!due)return null;return Math.round((keyToDate(due).getTime()-midnight().getTime())/DAY_MS);}
+  function effectiveDue(t){if(t.due)return t.due;var ctx=taskContext(t.id);if(ctx.goal&&ctx.goal.due)return ctx.goal.due;return null;}
+  function dueLabel(due){var n=dueDays(due);if(n===null)return"";if(n<0)return"Past due "+(-n)+(n===-1?" day":" days");if(n===0)return"Due today";if(n===1)return"Due tomorrow";return"Due in "+n+" days";}
+  function dueClass(due){var n=dueDays(due);if(n===null)return"";if(n<0)return"overdue";if(n<=2)return"soon";return"later";}
+  function setDuePrompt(t){
+    var v=prompt("Due date as YYYY-MM-DD (leave blank to clear):",t.due||"");
+    if(v===null)return;v=(v+"").trim();
+    if(v===""){t.due=null;save();renderAll();toast("Due date cleared");return;}
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){toast("Use the format YYYY-MM-DD");return;}
+    t.due=v;save();renderAll();toast(dueLabel(v));
+  }
+  function todayActionable(){
+    var seen={},out=[];
+    todayTasks().forEach(function(t){seen[t.id]=1;out.push(t);});
+    allTasks().forEach(function(t){if(!seen[t.id]&&!t.done){var ed=effectiveDue(t);if(ed!==null&&dueDays(ed)<=0){seen[t.id]=1;out.push(t);}}});
+    return out;
+  }
+  function upcomingDeadlines(){
+    var arr=allTasks().filter(function(t){return !t.done&&effectiveDue(t)!==null;}).map(function(t){var d=effectiveDue(t);return {t:t,due:d,n:dueDays(d)};}).filter(function(x){return x.n<=7;});
+    arr.sort(function(a,b){return a.n-b.n;});return arr;
+  }
+
+  // ----- traversal -----
+  function allTasks(){var o=[];state.goals.forEach(function(g){g.shorts.forEach(function(s){s.tasks.forEach(function(t){o.push(t);});});});state.looseTasks.forEach(function(t){o.push(t);});return o;}
+  function taskContext(id){var r={task:null,goal:null,short:null};state.goals.forEach(function(g){g.shorts.forEach(function(s){s.tasks.forEach(function(t){if(t.id===id){r.task=t;r.goal=g;r.short=s;}});});});if(!r.task){state.looseTasks.forEach(function(t){if(t.id===id)r.task=t;});}return r;}
+  function isToday(t){return t.sched===todayKey();}
+  function setToday(t,on){t.sched=on?todayKey():null;}
+  function todayTasks(){return allTasks().filter(isToday);}
+  function todayOpen(){return todayTasks().filter(function(t){return !t.done;});}
+
+  // ----- rollover (once per day) + non-punitive -----
+  function runRollover(){
+    var tk=todayKey();
+    if(state.lastRollover===tk) return;
+    var rolledCount=0;
+    allTasks().forEach(function(t){
+      if(t.sched && t.sched<tk && !t.done){
+        if(!state.history[t.sched])state.history[t.sched]={rolled:0};
+        state.history[t.sched].rolled++;
+        t.rolled=(t.rolled||0)+1;
+        t.sched=tk;
+        rolledCount++;
+      }
+    });
+    state.lastRollover=tk;
+    save();
+    if(rolledCount>0){ setTimeout(function(){toast(rolledCount+" task"+(rolledCount>1?"s":"")+" rolled into today. The rest of last week did not go anywhere.");},600); }
+  }
+
+  // ----- toast -----
+  var toastEl=document.getElementById("toast"),toastT;
+  function toast(m){toastEl.textContent=m;toastEl.classList.add("show");clearTimeout(toastT);toastT=setTimeout(function(){toastEl.classList.remove("show");},2600);}
+
+  // ----- gating -----
+  function isPlanningDay(){return new Date().getDay()===state.settings.planningDay;}
+  function bigPictureOpen(){return isPlanningDay()||bigPictureUnlocked;}
+
+  // ----- tabs -----
+  var tabs=[["tab-today","view-today"],["tab-focus","view-focus"],["tab-parking","view-parking"],["tab-done","view-done"],["tab-goals","view-goals"],["tab-planning","view-planning"]];
+  function selectTab(tabId){
+    tabs.forEach(function(p){var t=document.getElementById(p[0]),v=document.getElementById(p[1]);var on=(p[0]===tabId);t.setAttribute("aria-selected",on?"true":"false");v.classList.toggle("active",on);if(on){v.removeAttribute("hidden");}else{v.setAttribute("hidden","");}});
+    if(tabId==="tab-done")renderDone();
+    if(tabId==="tab-goals")renderGoalsView();
+    if(tabId==="tab-planning")renderPlanningView();
+  }
+  tabs.forEach(function(p){document.getElementById(p[0]).addEventListener("click",function(){selectTab(p[0]);});});
+  document.querySelector("nav.tabs").addEventListener("keydown",function(e){
+    if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;
+    var ids=tabs.map(function(p){return p[0];});var cur=ids.indexOf(document.activeElement.id);if(cur<0)return;
+    var nx=e.key==="ArrowRight"?(cur+1)%ids.length:(cur-1+ids.length)%ids.length;document.getElementById(ids[nx]).focus();selectTab(ids[nx]);e.preventDefault();
+  });
+  document.getElementById("goFocus").addEventListener("click",enterFocusMode);
+  document.getElementById("enterFocusBtn").addEventListener("click",enterFocusMode);
+
+  // ----- selects -----
+  function fillBucketSelect(sel){if(!sel)return;sel.innerHTML="";BUCKETS.forEach(function(b){var o=document.createElement("option");o.value=b.id;o.textContent=b.label;sel.appendChild(o);});}
+  ["qaBucket","ngBucket","pkBucket","rtBucket"].forEach(function(id){fillBucketSelect(document.getElementById(id));});
+  function pillEl(id){var b=bucketOf(id);var s=document.createElement("span");s.className="bucket-pill "+b.cls;s.innerHTML='<span class="dot" aria-hidden="true"></span>'+b.label;return s;}
+
+  // ----- done log -----
+  function logDone(t,goalTitle){state.doneLog.unshift({id:uid(),taskId:t.id,title:t.title,bucket:t.bucket,goalTitle:goalTitle||"",ts:Date.now()});if(state.doneLog.length>800)state.doneLog.length=800;}
+  function unlogDone(taskId){for(var i=0;i<state.doneLog.length;i++){if(state.doneLog[i].taskId===taskId){state.doneLog.splice(i,1);return;}}}
+  function setTaskDone(t,val){if(t.done===val)return;t.done=val;var ctx=taskContext(t.id);if(val){logDone(t,ctx.goal?ctx.goal.title:"");}else{unlogDone(t.id);}}
+
+  // ----- today -----
+  function renderToday(){
+    var list=document.getElementById("todayList");var tt=todayActionable();
+    var done=tt.filter(function(t){return t.done;}).length;var remaining=tt.length-done;
+    document.getElementById("todayCount").textContent=remaining;
+    document.getElementById("todayCountLabel").textContent=remaining===1?"task left for today":"tasks left for today";
+    document.getElementById("todayDoneCount").textContent=done+" done";
+    list.innerHTML="";
+    if(tt.length===0){list.innerHTML='<div class="empty"><div class="big">Nothing flagged for today yet.</div>Add one below, or open Planning to spread your goals across the week.</div>';renderTodayBanners();return;}
+    tt.sort(function(a,b){
+      if((a.done?1:0)!==(b.done?1:0))return (a.done?1:0)-(b.done?1:0);
+      var da=effectiveDue(a),db=effectiveDue(b);var na=da===null?9999:dueDays(da),nb=db===null?9999:dueDays(db);return na-nb;
+    });
+    var ul=document.createElement("ul");ul.className="tasks";tt.forEach(function(t){ul.appendChild(taskRow(t,true));});list.appendChild(ul);
+    renderTodayBanners();
+  }
+  function renderTodayBanners(){
+    var host=document.getElementById("todayBanners");host.innerHTML="";
+    appendKeyDatesBanner(host);
+    appendWeekendBanner(host);
+    appendSetupAffordance(host);
+    var dls=upcomingDeadlines();
+    if(dls.length){
+      var hasOverdue=dls.some(function(x){return x.n<0;});
+      var box=document.createElement("div");box.className="nudge"+(hasOverdue?"":" gold");
+      var head=document.createElement("strong");head.textContent="Deadlines";box.appendChild(head);
+      if(hasOverdue){var p=document.createElement("div");p.className="lora-em";p.style.marginTop="4px";p.textContent="Past due, but still doable. Give these the next focus block.";box.appendChild(p);}
+      var listw=document.createElement("div");listw.style.marginTop="8px";
+      dls.forEach(function(x){
+        var r=document.createElement("div");r.className="prop-task";
+        var ch=document.createElement("span");ch.className="duechip "+dueClass(x.due);ch.textContent=dueLabel(x.due);r.appendChild(ch);
+        r.appendChild(pillEl(x.t.bucket));
+        var sp=document.createElement("span");sp.textContent=" "+x.t.title;r.appendChild(sp);
+        var add=document.createElement("button");add.className="btn sm ghost";add.style.marginLeft="auto";add.textContent=isToday(x.t)?"On Today":"Add to Today";
+        add.disabled=isToday(x.t);
+        add.addEventListener("click",function(){setToday(x.t,true);save();renderAll();toast("Added to Today");});
+        r.appendChild(add);listw.appendChild(r);
+      });
+      box.appendChild(listw);host.appendChild(box);
+    }
+    if(isPlanningDay()){
+      var n=document.createElement("div");n.className="nudge gold";
+      n.innerHTML='<strong>Today is your Planning Day.</strong> <span class="lora-em">When you have a moment, open Planning to look back at the week and spread the next stretch of work.</span>';
+      var b=document.createElement("button");b.className="btn gold sm";b.style.marginTop="10px";b.textContent="Open Planning";b.addEventListener("click",function(){selectTab("tab-planning");document.getElementById("tab-planning").focus();});
+      n.appendChild(document.createElement("br"));n.appendChild(b);host.appendChild(n);
+    }
+    if(needsRecharge()){
+      var d=document.createElement("div");d.className="nudge";
+      d.innerHTML='<strong>Time to plan a Recharge.</strong> <span class="lora-em">It has been a while since you scheduled real time off. Rest is a goal too.</span>';
+      var bb=document.createElement("button");bb.className="btn terra sm";bb.style.marginTop="10px";bb.textContent="Plan a Recharge";bb.addEventListener("click",openRecharge);
+      d.appendChild(document.createElement("br"));d.appendChild(bb);host.appendChild(d);
+    }
+  }
+  function taskRow(t,showStar){
+    var li=document.createElement("li");li.className="task "+(t.done?"completed":(t.locked?"locked":"unlocked"));
+    var cb=document.createElement("input");cb.type="checkbox";cb.className="chk";cb.checked=t.done;cb.setAttribute("aria-label","Mark complete: "+t.title);
+    cb.addEventListener("change",function(){setTaskDone(t,cb.checked);save();renderAll();if(cb.checked)toast("Logged to Done");});
+    li.appendChild(cb);
+    var mid=document.createElement("div");mid.style.flex="1";
+    var title=document.createElement("div");title.className="task-title";title.textContent=t.title;mid.appendChild(title);
+    var meta=document.createElement("div");meta.className="task-meta";meta.appendChild(pillEl(t.bucket));
+    var pm=document.createElement("span");pm.textContent="🍅 "+(t.pomo||1);pm.setAttribute("aria-label",(t.pomo||1)+" pomodoros");meta.appendChild(pm);
+    if(t.rolled){var rc=document.createElement("span");rc.className="rollchip";rc.textContent="rolled "+t.rolled+"x";rc.title="Carried forward "+t.rolled+" time(s). That is fine.";meta.appendChild(rc);}
+    var ed=effectiveDue(t);if(ed){var dch=document.createElement("span");dch.className="duechip "+dueClass(ed);dch.textContent=dueLabel(ed);meta.appendChild(dch);}
+    mid.appendChild(meta);li.appendChild(mid);
+    if(showStar!==false){
+      var star=document.createElement("button");star.className="icon-btn star";star.type="button";var on=isToday(t);
+      star.setAttribute("aria-pressed",on?"true":"false");star.setAttribute("aria-label",on?"Remove from today":"Add to today");star.innerHTML=on?"★":"☆";
+      star.addEventListener("click",function(){setToday(t,!isToday(t));if(isToday(t))t.rolled=t.rolled||0;save();renderAll();toast(isToday(t)?"Added to Today":"Removed from Today");});
+      li.appendChild(star);
+    }
+    var dueBtn=document.createElement("button");dueBtn.className="icon-btn";dueBtn.type="button";dueBtn.innerHTML="📅";dueBtn.setAttribute("aria-label",(t.due?"Change":"Set")+" due date for: "+t.title);
+    dueBtn.addEventListener("click",function(){setDuePrompt(t);});li.appendChild(dueBtn);
+    var del=document.createElement("button");del.className="icon-btn";del.type="button";del.innerHTML="✕";del.setAttribute("aria-label","Delete task: "+t.title);
+    del.addEventListener("click",function(){deleteTask(t.id);});li.appendChild(del);
+    return li;
+  }
+  function deleteTask(id){state.goals.forEach(function(g){g.shorts.forEach(function(s){s.tasks=s.tasks.filter(function(t){return t.id!==id;});});});state.looseTasks=state.looseTasks.filter(function(t){return t.id!==id;});save();renderAll();toast("Task deleted");}
+  document.getElementById("qaAdd").addEventListener("click",function(){
+    var title=document.getElementById("qaTitle").value.trim();if(!title){toast("Type a task first");return;}
+    state.looseTasks.push({id:uid(),title:title,bucket:document.getElementById("qaBucket").value,pomo:parseInt(document.getElementById("qaPomo").value,10)||1,done:false,sched:todayKey(),locked:false,due:document.getElementById("qaDue").value||null});
+    document.getElementById("qaTitle").value="";document.getElementById("qaDue").value="";save();renderAll();toast("Added to Today");
+  });
+
+  // ----- goals view (gated) -----
+  function renderGoalsView(){
+    var gate=document.getElementById("goalsGate");var content=document.getElementById("goalsContent");
+    if(!bigPictureOpen()){
+      content.style.display="none";
+      gate.innerHTML="";gate.appendChild(lockPanel("Goals are tucked away","The backlog stays out of sight between Planning Days so Today stays calm. Capture quick things in the Parking Lot meanwhile."));
+      document.getElementById("goalsLock").textContent="🔒";
+      return;
+    }
+    document.getElementById("goalsLock").textContent="";
+    gate.innerHTML="";content.style.display="";
+    renderFilters();renderGoals();
+  }
+  function lockPanel(title,sub){
+    var d=document.createElement("div");d.className="card lockpanel";
+    d.innerHTML='<div class="lock-ico" aria-hidden="true">🌙</div><h2 style="color:var(--navy)">'+title+'</h2><p class="lora-em">'+sub+'</p>';
+    var b=document.createElement("button");b.className="btn ghost";b.textContent="Open anyway";b.addEventListener("click",function(){bigPictureUnlocked=true;renderGoalsView();renderPlanningView();updateLockIcons();});
+    d.appendChild(b);return d;
+  }
+  function renderFilters(){
+    var wrap=document.getElementById("bucketFilters");wrap.innerHTML="";
+    [{id:"all",label:"All"}].concat(BUCKETS).forEach(function(b){
+      var btn=document.createElement("button");btn.className="filter";btn.type="button";btn.textContent=b.label;btn.setAttribute("aria-pressed",state.filter===b.id?"true":"false");
+      btn.addEventListener("click",function(){state.filter=b.id;save();renderFilters();renderGoals();});wrap.appendChild(btn);
+    });
+  }
+  function renderGoals(){
+    var wrap=document.getElementById("goalsList");wrap.innerHTML="";
+    var goals=state.goals.filter(function(g){return state.filter==="all"||g.bucket===state.filter;});
+    if(goals.length===0){wrap.innerHTML='<div class="empty"><div class="big">No goals in this view.</div>Add a long-term goal to start capturing.</div>';return;}
+    goals.forEach(function(g){wrap.appendChild(goalEl(g));});
+  }
+  function goalStats(g){var total=0,done=0;g.shorts.forEach(function(s){s.tasks.forEach(function(t){total++;if(t.done)done++;});});return{total:total,done:done};}
+  function goalEl(g){
+    var box=document.createElement("div");box.className="goal"+(g.type==="recharge"?" recharge":"");box.setAttribute("data-open",g.open?"true":"false");
+    var head=document.createElement("div");head.className="goal-head";head.setAttribute("role","button");head.setAttribute("tabindex","0");head.setAttribute("aria-expanded",g.open?"true":"false");
+    var caret=document.createElement("span");caret.className="caret";caret.innerHTML="▶";caret.setAttribute("aria-hidden","true");head.appendChild(caret);
+    head.appendChild(pillEl(g.bucket));
+    if(g.type==="recharge"){var rb=document.createElement("span");rb.className="bucket-pill b-personal";rb.style.borderStyle="dashed";rb.innerHTML='☀ Recharge';head.appendChild(rb);}
+    var title=document.createElement("span");title.className="goal-title";title.textContent=g.title;head.appendChild(title);
+    if(g.due){var gdc=document.createElement("span");gdc.className="duechip "+dueClass(g.due);gdc.textContent=dueLabel(g.due);head.appendChild(gdc);}
+    var stats=goalStats(g);
+    var prog=document.createElement("div");prog.style.minWidth="120px";prog.style.maxWidth="160px";prog.style.flex="0 0 auto";
+    var bar=document.createElement("div");bar.className="progress";var fill=document.createElement("span");fill.style.width=(stats.total?Math.round(stats.done/stats.total*100):0)+"%";bar.appendChild(fill);prog.appendChild(bar);
+    var pl=document.createElement("div");pl.className="task-meta";pl.style.marginTop="3px";pl.textContent=stats.done+" of "+stats.total+" done";prog.appendChild(pl);head.appendChild(prog);
+    var del=document.createElement("button");del.className="icon-btn";del.type="button";del.innerHTML="✕";del.setAttribute("aria-label","Delete goal: "+g.title);
+    del.addEventListener("click",function(e){e.stopPropagation();if(confirm("Delete this goal and everything under it?")){state.goals=state.goals.filter(function(x){return x.id!==g.id;});save();renderGoals();toast("Goal deleted");}});
+    head.appendChild(del);
+    function toggle(){g.open=!g.open;box.setAttribute("data-open",g.open?"true":"false");head.setAttribute("aria-expanded",g.open?"true":"false");save();}
+    head.addEventListener("click",toggle);head.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();toggle();}});
+    box.appendChild(head);
+    var body=document.createElement("div");body.className="goal-body";
+    g.shorts.forEach(function(s){body.appendChild(shortEl(g,s));});
+    var d=document.createElement("details");d.className="adder";var sm=document.createElement("summary");sm.textContent="+ Add a short-term goal";d.appendChild(sm);
+    var rowS=document.createElement("div");rowS.className="row";
+    var wIn=document.createElement("div");wIn.style.flex="2";var lbl=document.createElement("label");lbl.textContent="Short-term goal";lbl.htmlFor="s_"+g.id;var inS=document.createElement("input");inS.type="text";inS.id="s_"+g.id;inS.placeholder="e.g. Finish Module 3 by Friday";wIn.appendChild(lbl);wIn.appendChild(inS);
+    var wB=document.createElement("div");wB.style.flex="0 0 auto";var addS=document.createElement("button");addS.className="btn sm";addS.textContent="Add";addS.style.marginTop="2px";
+    addS.addEventListener("click",function(){var v=inS.value.trim();if(!v){toast("Type a short-term goal");return;}g.shorts.push({id:uid(),title:v,tasks:[]});inS.value="";save();renderGoals();});
+    wB.appendChild(addS);rowS.appendChild(wIn);rowS.appendChild(wB);d.appendChild(rowS);body.appendChild(d);
+    box.appendChild(body);return box;
+  }
+  function shortEl(g,s){
+    var box=document.createElement("div");box.className="short";
+    var head=document.createElement("div");head.className="spread";var tl=document.createElement("div");tl.className="short-title";tl.textContent=s.title;head.appendChild(tl);
+    var del=document.createElement("button");del.className="icon-btn";del.type="button";del.innerHTML="✕";del.setAttribute("aria-label","Delete short-term goal: "+s.title);
+    del.addEventListener("click",function(){g.shorts=g.shorts.filter(function(x){return x.id!==s.id;});save();renderGoals();});head.appendChild(del);box.appendChild(head);
+    if(s.tasks.length){var ul=document.createElement("ul");ul.className="tasks";s.tasks.forEach(function(t){ul.appendChild(taskRow(t,true));});box.appendChild(ul);}
+    var d=document.createElement("details");d.className="adder";var sm=document.createElement("summary");sm.textContent="+ Add a task";d.appendChild(sm);
+    var row=document.createElement("div");row.className="row";
+    var w1=document.createElement("div");w1.style.flex="2";var l1=document.createElement("label");l1.textContent="Task";l1.htmlFor="t_"+s.id;var i1=document.createElement("input");i1.type="text";i1.id="t_"+s.id;i1.placeholder="Concrete next action";w1.appendChild(l1);w1.appendChild(i1);
+    var w2=document.createElement("div");w2.style.flex="0 0 auto";var l2=document.createElement("label");l2.textContent="Pomodoros";l2.htmlFor="tp_"+s.id;var i2=document.createElement("input");i2.type="number";i2.id="tp_"+s.id;i2.min="1";i2.max="12";i2.value="1";i2.style.width="84px";w2.appendChild(l2);w2.appendChild(i2);
+    var w2b=document.createElement("div");w2b.style.flex="0 0 auto";var l2b=document.createElement("label");l2b.textContent="Due (optional)";l2b.htmlFor="td_"+s.id;var i2b=document.createElement("input");i2b.type="date";i2b.id="td_"+s.id;w2b.appendChild(l2b);w2b.appendChild(i2b);
+    var w3=document.createElement("div");w3.style.flex="0 0 auto";var b=document.createElement("button");b.className="btn sm";b.textContent="Add";b.style.marginTop="2px";
+    b.addEventListener("click",function(){var v=i1.value.trim();if(!v){toast("Type a task");return;}s.tasks.push({id:uid(),title:v,bucket:g.bucket,pomo:parseInt(i2.value,10)||1,done:false,sched:null,locked:false,due:i2b.value||null});i1.value="";i2.value="1";i2b.value="";save();renderGoals();});
+    w3.appendChild(b);row.appendChild(w1);row.appendChild(w2);row.appendChild(w2b);row.appendChild(w3);d.appendChild(row);box.appendChild(d);
+    return box;
+  }
+  function addLongGoal(){var title=document.getElementById("ngTitle").value.trim();if(!title){toast("Type a goal first");return;}state.goals.push({id:uid(),bucket:document.getElementById("ngBucket").value,title:title,type:"long",open:true,horizon:2,shorts:[]});document.getElementById("ngTitle").value="";document.getElementById("newGoalPanel").open=false;save();renderGoals();toast("Goal added");}
+  document.getElementById("ngAdd").addEventListener("click",addLongGoal);
+  document.getElementById("addGoalTop").addEventListener("click",function(){document.getElementById("newGoalPanel").open=true;document.getElementById("ngTitle").focus();});
+
+  function openRecharge(){
+    var name=prompt("Name this Recharge (e.g. Long weekend in Mendocino):","Recharge");
+    if(name===null)return;name=name.trim()||"Recharge";
+    var checklist=["Pick dates and request the time off","Arrange a cat-sitter (the dog travels with us)","Book travel and lodging","Set teaching auto-reply and queue async coverage","Pause low-priority commitments for the week","Pack and prep the dog's travel kit"];
+    var g={id:uid(),bucket:"personal",title:name,type:"recharge",open:true,horizon:2,shorts:[{id:uid(),title:"Make it actually happen",tasks:checklist.map(function(c){return {id:uid(),title:c,bucket:"personal",pomo:1,done:false,sched:null,locked:false};})}]};
+    state.goals.unshift(g);state.lastRecharge=Date.now();save();bigPictureUnlocked=true;renderAll();selectTab("tab-goals");toast("Recharge planned. Cat-sitter is on the list.");
+  }
+  document.getElementById("addRechargeTop").addEventListener("click",openRecharge);
+
+  // ----- parking -----
+  function renderParking(){
+    var wrap=document.getElementById("parkingList");wrap.innerHTML="";document.getElementById("parkBadge").textContent=state.parking.length;
+    if(state.parking.length===0){wrap.innerHTML='<div class="empty"><div class="big">Parking Lot is empty.</div>That is allowed. Park anything you do not want to lose.</div>';return;}
+    state.parking.forEach(function(p){
+      var li=document.createElement("div");li.className="task unlocked";
+      var mid=document.createElement("div");mid.style.flex="1";var tt=document.createElement("div");tt.className="task-title";tt.textContent=p.text;mid.appendChild(tt);
+      var meta=document.createElement("div");meta.className="task-meta";meta.appendChild(pillEl(p.bucket||"admin"));mid.appendChild(meta);li.appendChild(mid);
+      var toToday=document.createElement("button");toToday.className="btn sm gold";toToday.textContent="To Today";toToday.setAttribute("aria-label","Promote to a task for today: "+p.text);toToday.addEventListener("click",function(){promotePark(p,true);});li.appendChild(toToday);
+      var toTask=document.createElement("button");toTask.className="btn sm ghost";toTask.textContent="To task";toTask.setAttribute("aria-label","Promote to a loose task: "+p.text);toTask.addEventListener("click",function(){promotePark(p,false);});li.appendChild(toTask);
+      var del=document.createElement("button");del.className="icon-btn";del.type="button";del.innerHTML="✕";del.setAttribute("aria-label","Delete from parking lot: "+p.text);del.addEventListener("click",function(){state.parking=state.parking.filter(function(x){return x.id!==p.id;});save();renderParking();});li.appendChild(del);
+      wrap.appendChild(li);
+    });
+  }
+  function promotePark(p,today){state.looseTasks.push({id:uid(),title:p.text,bucket:p.bucket||"admin",pomo:1,done:false,sched:today?todayKey():null,locked:false});state.parking=state.parking.filter(function(x){return x.id!==p.id;});save();renderAll();toast(today?"Promoted to Today":"Promoted to a task");}
+  document.getElementById("pkAdd").addEventListener("click",function(){var v=document.getElementById("pkText").value.trim();if(!v){toast("Type something to park");return;}state.parking.unshift({id:uid(),text:v,bucket:document.getElementById("pkBucket").value});document.getElementById("pkText").value="";save();renderParking();toast("Parked");});
+  document.getElementById("pkText").addEventListener("keydown",function(e){if(e.key==="Enter")document.getElementById("pkAdd").click();});
+
+  // ----- done -----
+  function renderDone(){
+    var wrap=document.getElementById("doneList");wrap.innerHTML="";
+    if(state.doneLog.length===0){wrap.innerHTML='<div class="empty"><div class="big">Nothing logged yet.</div>Finish a task and it shows up here.</div>';return;}
+    var groups={},order=[];
+    state.doneLog.forEach(function(e){var k=new Date(e.ts).toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});if(!groups[k]){groups[k]=[];order.push(k);}groups[k].push(e);});
+    order.forEach(function(k){
+      var card=document.createElement("div");card.className="card lift";card.style.marginBottom="14px";
+      var h=document.createElement("h3");h.textContent=k+"  ("+groups[k].length+")";card.appendChild(h);
+      var ul=document.createElement("ul");ul.className="tasks";
+      groups[k].forEach(function(e){
+        var li=document.createElement("li");li.className="task completed";var mid=document.createElement("div");mid.style.flex="1";
+        var tt=document.createElement("div");tt.className="task-title";tt.textContent=e.title;mid.appendChild(tt);
+        var meta=document.createElement("div");meta.className="task-meta";meta.appendChild(pillEl(e.bucket));
+        if(e.goalTitle){var gs=document.createElement("span");gs.textContent="↗ "+e.goalTitle;meta.appendChild(gs);}
+        var ts=document.createElement("span");ts.textContent=new Date(e.ts).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});meta.appendChild(ts);
+        mid.appendChild(meta);li.appendChild(mid);ul.appendChild(li);
+      });
+      card.appendChild(ul);wrap.appendChild(card);
+    });
+  }
+  document.getElementById("clearDoneBtn").addEventListener("click",function(){if(confirm("Clear the entire Done log? Your tasks stay, only the accomplishment history is removed.")){state.doneLog=[];save();renderDone();toast("Done log cleared");}});
+
+  // ----- recharge nudge -----
+  function needsRecharge(){var up=state.goals.some(function(g){return g.type==="recharge"&&goalStats(g).done<goalStats(g).total;});if(up)return false;if(!state.lastRecharge)return true;return (Date.now()-state.lastRecharge)>90*DAY_MS;}
+
+  // ----- events / schedule -----
+  function eventsOn(k){return state.events[k]||[];}
+  function todayEvents(){var k=todayKey();if(!state.events[k])state.events[k]=[];return state.events[k];}
+  function renderEvents(){
+    var wrap=document.getElementById("eventList");var evs=todayEvents().slice().sort(function(a,b){return a.start.localeCompare(b.start);});wrap.innerHTML="";
+    if(evs.length===0){wrap.innerHTML='<p class="hint">No events yet. A clear day means the planner fills the whole window with focus blocks.</p>';return;}
+    evs.forEach(function(ev){
+      var row=document.createElement("div");row.className="evt-row";var t=document.createElement("span");t.className="evt-time";t.textContent=hm(ev.start)+" to "+hm(ev.end);row.appendChild(t);
+      var l=document.createElement("span");l.style.flex="1";l.textContent=ev.title;row.appendChild(l);
+      var del=document.createElement("button");del.className="icon-btn";del.type="button";del.innerHTML="✕";del.setAttribute("aria-label","Delete event: "+ev.title);del.addEventListener("click",function(){var k=todayKey();state.events[k]=state.events[k].filter(function(x){return x.id!==ev.id;});save();renderEvents();});row.appendChild(del);wrap.appendChild(row);
+    });
+  }
+  document.getElementById("evAdd").addEventListener("click",function(){var title=document.getElementById("evTitle").value.trim();var st=document.getElementById("evStart").value,en=document.getElementById("evEnd").value;if(!title||!st||!en){toast("Event needs a name, start, and end");return;}if(toMin(en)<=toMin(st)){toast("End must be after start");return;}todayEvents().push({id:uid(),title:title,start:st,end:en});document.getElementById("evTitle").value="";document.getElementById("evStart").value="";document.getElementById("evEnd").value="";save();renderEvents();toast("Event added");});
+
+  function toMin(h){var p=h.split(":");return parseInt(p[0],10)*60+parseInt(p[1],10);}
+  function fromMin(m){m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+":"+pad(m%60);}
+  function hm(h){var p=h.split(":");var hh=parseInt(p[0],10);var mm=p[1];var ap=hh<12?"AM":"PM";var h12=hh%12;if(h12===0)h12=12;return h12+":"+mm+" "+ap;}
+  function clampInt(v,min,max,d){var n=parseInt(v,10);if(isNaN(n))return d;return Math.max(min,Math.min(max,n));}
+
+  function readSettings(){
+    state.settings.dayStart=document.getElementById("setDayStart").value||"08:00";
+    state.settings.dayEnd=document.getElementById("setDayEnd").value||"17:00";
+    state.settings.work=clampInt(document.getElementById("setWork").value,10,60,25);
+    state.settings.brk=clampInt(document.getElementById("setBreak").value,3,30,5);
+    state.settings.runLength=clampInt(document.getElementById("setRun").value,1,6,2);
+    save();
+  }
+  function initSettingsInputs(){
+    document.getElementById("setDayStart").value=state.settings.dayStart;document.getElementById("setDayEnd").value=state.settings.dayEnd;
+    document.getElementById("setWork").value=state.settings.work;document.getElementById("setBreak").value=state.settings.brk;document.getElementById("setRun").value=state.settings.runLength;
+    document.getElementById("setPlanDay").value=String(state.settings.planningDay);document.getElementById("setCap").value=state.settings.capacityPerDay;
+  }
+  document.getElementById("saveSettings").addEventListener("click",function(){readSettings();toast("Settings saved");});
+  document.getElementById("savePlanSettings").addEventListener("click",function(){state.settings.planningDay=parseInt(document.getElementById("setPlanDay").value,10);state.settings.capacityPerDay=clampInt(document.getElementById("setCap").value,1,10,4);save();updateLockIcons();renderTodayBanners();renderPlanningView();toast("Planning settings saved");});
+
+  // ----- day plan (calendar gaps) -----
+  function buildPlan(){
+    readSettings();var W=state.settings.work,B=state.settings.brk;var dayStart=toMin(state.settings.dayStart),dayEnd=toMin(state.settings.dayEnd);
+    if(dayEnd<=dayStart){toast("Day end must be after day start");return;}
+    var now=new Date();var nowMin=now.getHours()*60+now.getMinutes();var windowStart=Math.max(dayStart,nowMin);
+    var evs=todayEvents().slice().sort(function(a,b){return toMin(a.start)-toMin(b.start);});
+    var gaps=[],cursor=windowStart;
+    evs.forEach(function(ev){var es=toMin(ev.start),ee=toMin(ev.end);if(ee<=windowStart)return;if(es>cursor){gaps.push([cursor,Math.min(es,dayEnd)]);}cursor=Math.max(cursor,ee);});
+    if(cursor<dayEnd)gaps.push([cursor,dayEnd]);gaps=gaps.filter(function(g){return g[1]-g[0]>=W;});
+    var queue=[];todayOpen().forEach(function(t){var n=Math.max(1,t.pomo||1);for(var i=0;i<n;i++){queue.push({title:t.title,bucket:t.bucket,part:i+1,of:n});}});
+    var blocks=[];evs.forEach(function(ev){if(toMin(ev.end)<=windowStart)return;blocks.push({type:"event",start:Math.max(toMin(ev.start),windowStart),end:toMin(ev.end),title:ev.title});});
+    var pc=0,qi=0;gaps.forEach(function(g){var s=g[0],end=g[1];while(s+W<=end){var item=qi<queue.length?queue[qi]:null;var label=item?(item.title+(item.of>1?" ("+item.part+" of "+item.of+")":"")):"Open focus block";blocks.push({type:"work",start:s,end:s+W,title:label,bucket:item?item.bucket:null});s+=W;pc++;qi++;if(s+B<=end&&s<end){var lng=(pc%4===0);blocks.push({type:"break",start:s,end:s+B,title:lng?"Long break":"Break"});s+=B;}}});
+    blocks.sort(function(a,b){return a.start-b.start;});state.plan={date:todayKey(),blocks:blocks};save();renderPlan();
+    var fb=blocks.filter(function(b){return b.type==="work";}).length;var unplaced=Math.max(0,queue.length-fb);
+    toast(fb+" focus blocks placed"+(unplaced>0?". "+unplaced+" pomodoro(s) did not fit":""));
+  }
+  function renderPlan(){
+    var wrap=document.getElementById("planList"),meta=document.getElementById("planMeta");wrap.innerHTML="";
+    if(!state.plan||state.plan.date!==todayKey()||!state.plan.blocks.length){wrap.innerHTML='<p class="hint">No plan yet. Add today\'s events and settings, then press Build my day.</p>';meta.textContent="no plan yet";return;}
+    var blocks=state.plan.blocks;meta.textContent=blocks.filter(function(b){return b.type==="work";}).length+" focus blocks";
+    blocks.forEach(function(b){
+      var row=document.createElement("div");row.className="block "+(b.type==="event"?"event":(b.type==="break"?"brk":"lift"));
+      var time=document.createElement("span");time.className="block-time";time.textContent=hm(fromMin(b.start))+" - "+hm(fromMin(b.end));row.appendChild(time);
+      var lab=document.createElement("span");lab.className="block-label";if(b.type==="work"&&b.bucket){lab.appendChild(pillEl(b.bucket));lab.appendChild(document.createTextNode(" "+b.title));}else{lab.textContent=b.title;}row.appendChild(lab);
+      var tag=document.createElement("span");tag.className="block-tag";tag.textContent=b.type==="event"?"Event":(b.type==="break"?"Break":"Focus");row.appendChild(tag);wrap.appendChild(row);
+    });
+  }
+  document.getElementById("buildBtn").addEventListener("click",buildPlan);
+  document.getElementById("clearPlanBtn").addEventListener("click",function(){state.plan=null;save();renderPlan();toast("Plan cleared");});
+
+  // ================= FOCUS MODE =================
+  var fm={on:false,current:null,runCount:0,sessionPomos:0,phase:"idle",remaining:0,total:0,interval:null,running:false,breakRemaining:0,breakInterval:null};
+  var FM_RING=2*Math.PI*100;document.getElementById("fmRing").style.strokeDasharray=FM_RING;
+  var appWrap=document.getElementById("appWrap"),fmEl=document.getElementById("focusMode"),lastFocusTrigger=null;
+  function focusCandidates(){return todayActionable().filter(function(t){return !t.done;});}
+  function pickInitial(){var c=focusCandidates();if(!c.length)return null;var wd=c.filter(function(t){return effectiveDue(t)!==null;}).sort(function(a,b){return dueDays(effectiveDue(a))-dueDays(effectiveDue(b));});if(wd.length&&dueDays(effectiveDue(wd[0]))<=2)return wd[0];return c[0];}
+  function enterFocusMode(){
+    lastFocusTrigger=document.activeElement;fm.on=true;fm.sessionPomos=0;fm.runCount=0;fm.phase="idle";fm.current=pickInitial();
+    fmEl.classList.add("on");fmEl.setAttribute("aria-hidden","false");appWrap.setAttribute("aria-hidden","true");showRunView();
+    if(!fm.current){document.getElementById("fmTask").textContent="No tasks flagged for today";document.getElementById("fmGoal").textContent="Add tasks to Today, then come back. You can still run an open block.";document.getElementById("fmClock").textContent=pad(state.settings.work)+":00";setRing(1,"work");document.getElementById("fmRunMeter").textContent="";document.getElementById("fmUpNext").textContent="";armWork(true);return;}
+    armWork(false);document.getElementById("fmStart").focus();
+  }
+  function exitFocusMode(){stopTick();stopBreak();fm.on=false;fmEl.classList.remove("on");fmEl.setAttribute("aria-hidden","true");appWrap.removeAttribute("aria-hidden");renderAll();if(lastFocusTrigger&&lastFocusTrigger.focus)lastFocusTrigger.focus();}
+  document.getElementById("fmExit").addEventListener("click",exitFocusMode);
+  document.addEventListener("keydown",function(e){if(fm.on&&e.key==="Escape")exitFocusMode();});
+  function showRunView(){document.getElementById("fmRun").style.display="";document.getElementById("fmChoices").classList.remove("on");}
+  function showChoiceView(){document.getElementById("fmRun").style.display="none";document.getElementById("fmChoices").classList.add("on");}
+  function setRing(frac,mode){document.getElementById("fmRing").style.strokeDashoffset=FM_RING*(1-frac);document.getElementById("fmRing").style.stroke=mode==="brk"?"#cdb27e":"var(--gold)";}
+  function paintClock(){var m=Math.floor(fm.remaining/60),s=fm.remaining%60;document.getElementById("fmClock").textContent=pad(m)+":"+pad(s);setRing(fm.total>0?fm.remaining/fm.total:0,"work");}
+  function makeBk(id){var b=bucketOf(id);var span=document.createElement("span");span.className="fm-bk bucket-pill "+b.cls;span.style.background="rgba(255,255,255,.1)";span.innerHTML='<span class="dot" aria-hidden="true"></span>'+b.label;return span;}
+  function armWork(genericOpen){
+    fm.phase="work";fm.running=false;stopTick();fm.total=state.settings.work*60;fm.remaining=fm.total;
+    var t=fm.current;var ph=document.getElementById("fmPhase");ph.textContent="Focus";ph.className="fm-phase work";
+    if(t){var ctx=taskContext(t.id);document.getElementById("fmTask").textContent=t.title;var goal=document.getElementById("fmGoal");goal.innerHTML="";goal.appendChild(makeBk(t.bucket));if(ctx.goal){goal.appendChild(document.createTextNode("  "+ctx.goal.title));}var ed=effectiveDue(t);if(ed){var dch=document.createElement("span");dch.className="duechip "+dueClass(ed);dch.style.marginLeft="8px";dch.textContent=dueLabel(ed);goal.appendChild(dch);}}
+    else if(genericOpen){document.getElementById("fmTask").textContent="Open focus block";document.getElementById("fmGoal").textContent="No task assigned. Just protect the time.";}
+    paintClock();renderRunMeter();renderUpNext();document.getElementById("fmStart").disabled=false;document.getElementById("fmPause").disabled=true;document.getElementById("fmStart").textContent="Start";
+  }
+  function renderRunMeter(){var meter=document.getElementById("fmRunMeter");var rl=state.settings.runLength;var dots="";for(var i=0;i<rl;i++){dots+='<i class="'+(i<fm.runCount?"fill":"")+'"></i>';}meter.innerHTML='Deep-work run: '+Math.min(fm.runCount,rl)+' of '+rl+' <span class="fm-dots">'+dots+'</span>';}
+  function renderUpNext(){var up=document.getElementById("fmUpNext");var rot=rotateCandidate();if(rot){up.innerHTML='Up next if you rotate: <strong>'+escapeHtml(rot.title)+'</strong>';}else{up.textContent="";}}
+  function escapeHtml(s){return (s+"").replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];});}
+  function startTick(){if(fm.running)return;fm.running=true;document.getElementById("fmStart").disabled=true;document.getElementById("fmPause").disabled=false;fm.interval=setInterval(function(){if(fm.remaining>0){fm.remaining--;paintClock();}else{stopTick();onWorkComplete();}},1000);}
+  function stopTick(){fm.running=false;if(fm.interval){clearInterval(fm.interval);fm.interval=null;}document.getElementById("fmStart").disabled=false;document.getElementById("fmPause").disabled=true;}
+  document.getElementById("fmStart").addEventListener("click",function(){if(fm.phase!=="work")armWork(!fm.current);startTick();});
+  document.getElementById("fmPause").addEventListener("click",stopTick);
+  document.getElementById("fmSkip").addEventListener("click",function(){if(fm.phase==="work"){fm.remaining=0;stopTick();onWorkComplete();}});
+  document.getElementById("fmDone").addEventListener("click",function(){if(fm.current){setTaskDone(fm.current,true);save();chime();toast("Task done. Logged.");}stopTick();fm.current=rotateCandidate()||sameGoalCandidate()||pickInitial();fm.runCount=0;if(fm.current){armWork(false);}else{celebrateDone();}});
+  function onWorkComplete(){chime();fm.sessionPomos++;if(fm.current)fm.runCount++;renderRunMeter();openChoices();}
+  function celebrateDone(){showRunView();document.getElementById("fmTask").textContent="Today is clear";document.getElementById("fmGoal").textContent="Everything flagged for today is done. Rest, or pull something in from Goals.";document.getElementById("fmClock").textContent="00:00";setRing(0,"work");document.getElementById("fmRunMeter").textContent="";document.getElementById("fmUpNext").textContent="";document.getElementById("fmStart").disabled=true;}
+  function sameGoalCandidate(){if(!fm.current)return null;var ctx=taskContext(fm.current.id);if(!ctx.goal)return null;var pick=null;ctx.goal.shorts.forEach(function(s){s.tasks.forEach(function(t){if(!pick&&t.id!==fm.current.id&&!t.done&&isToday(t))pick=t;});});if(!pick){ctx.goal.shorts.forEach(function(s){s.tasks.forEach(function(t){if(!pick&&t.id!==fm.current.id&&!t.done)pick=t;});});}return pick;}
+  function rotateCandidate(){var open=focusCandidates();if(!open.length)return null;var curBucket=fm.current?fm.current.bucket:null;var order=BUCKETS.map(function(b){return b.id;});var startIdx=curBucket?order.indexOf(curBucket):state.rotateIdx;for(var step=1;step<=order.length;step++){var bk=order[(startIdx+step)%order.length];for(var i=0;i<open.length;i++){if(open[i].bucket===bk&&(!fm.current||open[i].id!==fm.current.id)){state.rotateIdx=order.indexOf(bk);return open[i];}}}for(var j=0;j<open.length;j++){if(!fm.current||open[j].id!==fm.current.id)return open[j];}return open[0];}
+  function openChoices(){
+    showChoiceView();var runDone=fm.current&&fm.runCount>=state.settings.runLength;var lead=document.getElementById("fmChoiceLead");
+    if(!fm.current){lead.textContent="Open block done. Pick something to work on.";}
+    else if(runDone){lead.textContent="You have done "+fm.runCount+" in a row on this. A switch to a neglected bucket would help. Your call.";}
+    else{lead.textContent="Nice. Continue, or change lanes. No pressure.";}
+    var same=document.getElementById("chSame"),goalBtn=document.getElementById("chGoal"),rotateBtn=document.getElementById("chRotate");
+    if(fm.current&&!fm.current.done){same.disabled=false;document.getElementById("chSameSub").textContent=fm.current.title;}else{same.disabled=true;document.getElementById("chSameSub").textContent="No task to continue";}
+    var sg=sameGoalCandidate();if(sg){goalBtn.disabled=false;document.getElementById("chGoalSub").textContent="Next: "+sg.title;}else{goalBtn.disabled=true;document.getElementById("chGoalSub").textContent="No other open task under this goal";}
+    var rot=rotateCandidate();if(rot){rotateBtn.disabled=false;document.getElementById("chRotateSub").textContent="Next: "+rot.title+"  ("+bucketOf(rot.bucket).label+")";}else{rotateBtn.disabled=true;document.getElementById("chRotateSub").textContent="Nothing else flagged for today";}
+    same.classList.remove("suggested");rotateBtn.classList.remove("suggested");goalBtn.classList.remove("suggested");
+    document.getElementById("tagSame").textContent="";document.getElementById("tagGoal").textContent="";document.getElementById("tagRotate").textContent="";
+    if(runDone&&rot){rotateBtn.classList.add("suggested");document.getElementById("tagRotate").textContent="Suggested";}
+    else if(!runDone&&fm.current&&!fm.current.done){same.classList.add("suggested");document.getElementById("tagSame").textContent="Suggested";}
+    var ft=(runDone&&rot)?rotateBtn:(!same.disabled?same:(!goalBtn.disabled?goalBtn:rotateBtn));if(ft&&!ft.disabled)ft.focus();
+  }
+  document.getElementById("chSame").addEventListener("click",function(){chooseNext("same");});
+  document.getElementById("chGoal").addEventListener("click",function(){chooseNext("goal");});
+  document.getElementById("chRotate").addEventListener("click",function(){chooseNext("rotate");});
+  document.getElementById("chBreakToggle").addEventListener("click",runBreakInline);
+  function chooseNext(kind){if(kind==="goal"){var sg=sameGoalCandidate();if(sg){fm.current=sg;fm.runCount=0;}}else if(kind==="rotate"){var rot=rotateCandidate();if(rot){fm.current=rot;fm.runCount=0;}}showRunView();armWork(!fm.current);startTick();}
+  function runBreakInline(){stopBreak();var longB=(fm.sessionPomos%4===0);fm.breakRemaining=(longB?Math.max(state.settings.brk,15):state.settings.brk)*60;showRunView();fm.phase="break";var ph=document.getElementById("fmPhase");ph.textContent=longB?"Long break":"Break";ph.className="fm-phase brk";document.getElementById("fmTask").textContent="Step away";document.getElementById("fmGoal").textContent=longB?"Longer breather. Stand, stretch, water, the dog.":"Rest your eyes. Water. Breathe.";fm.total=fm.breakRemaining;fm.remaining=fm.breakRemaining;document.getElementById("fmStart").disabled=true;document.getElementById("fmPause").disabled=true;paintBreak();fm.breakInterval=setInterval(function(){if(fm.breakRemaining>0){fm.breakRemaining--;fm.remaining=fm.breakRemaining;paintBreak();}else{stopBreak();chime();openChoices();}},1000);}
+  function paintBreak(){var m=Math.floor(fm.breakRemaining/60),s=fm.breakRemaining%60;document.getElementById("fmClock").textContent=pad(m)+":"+pad(s);setRing(fm.total>0?fm.breakRemaining/fm.total:0,"brk");}
+  function stopBreak(){if(fm.breakInterval){clearInterval(fm.breakInterval);fm.breakInterval=null;}}
+  var actx=null;
+  function chime(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();var o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);o.type="sine";o.frequency.value=587.33;g.gain.value=0.0001;o.start();g.gain.exponentialRampToValueAtTime(0.12,actx.currentTime+0.03);g.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+0.7);o.stop(actx.currentTime+0.75);}catch(e){}}
+
+  // ================= ANALYTICS =================
+  function dateKeyFromTs(ts){return keyOf(new Date(ts));}
+  function doneCountOn(k){var n=0;state.doneLog.forEach(function(e){if(dateKeyFromTs(e.ts)===k)n++;});return n;}
+  function rolledOn(k){return (state.history[k]&&state.history[k].rolled)||0;}
+  function plannedOn(k){if(k===todayKey())return Math.max(todayTasks().length,doneCountOn(k));return doneCountOn(k)+rolledOn(k);}
+  function startOfWeekDate(offsetWeeks){var d=new Date();var day=d.getDay();var diff=(day+6)%7;d.setHours(0,0,0,0);d.setDate(d.getDate()-diff-(offsetWeeks||0)*7);return d;}
+  function weekStats(weekStart){var done=0,planned=0;for(var i=0;i<7;i++){var dd=new Date(weekStart.getTime()+i*DAY_MS);var k=keyOf(dd);if(dd>new Date())continue;done+=doneCountOn(k);planned+=plannedOn(k);}return{done:done,planned:planned,rate:planned?Math.round(done/planned*100):null};}
+  function doneBucketWeek(weekStart,bucket){var n=0;var end=new Date(weekStart.getTime()+7*DAY_MS);state.doneLog.forEach(function(e){var d=new Date(e.ts);if(d>=weekStart&&d<end&&e.bucket===bucket)n++;});return n;}
+
+  // ================= PLANNING VIEW =================
+  function renderPlanningView(){
+    var gate=document.getElementById("planningGate");var content=document.getElementById("planningContent");
+    if(!bigPictureOpen()){
+      content.style.display="none";gate.innerHTML="";
+      var dayName=(["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"])[state.settings.planningDay];
+      gate.appendChild(lockPanelPlanning("Planning opens on "+dayName,"Looking at the whole picture every day is the overwhelm. It waits for your one planning day so the rest of the week stays today-only."));
+      document.getElementById("planningLock").textContent="🔒";return;
+    }
+    document.getElementById("planningLock").textContent="";gate.innerHTML="";content.style.display="";
+    renderReviewRecharge();renderStats();renderCompletionBars();renderBucketBars();renderSuggestions();renderParkReview();renderHorizons();renderReflection();renderSuggestAdmin();renderRoutinesAdmin();renderKeyDatesAdmin();
+  }
+  function lockPanelPlanning(title,sub){
+    var d=document.createElement("div");d.className="card lockpanel";d.innerHTML='<div class="lock-ico" aria-hidden="true">🌙</div><h2 style="color:var(--navy)">'+title+'</h2><p class="lora-em">'+sub+'</p>';
+    var b=document.createElement("button");b.className="btn ghost";b.textContent="Open anyway";b.addEventListener("click",function(){bigPictureUnlocked=true;renderPlanningView();renderGoalsView();updateLockIcons();});d.appendChild(b);return d;
+  }
+  function renderReviewRecharge(){
+    var rc=document.getElementById("reviewRecharge");rc.innerHTML="";if(!needsRecharge())return;
+    var n=document.createElement("div");n.className="nudge";n.innerHTML='<strong>Quarterly check: plan a Recharge.</strong> <span class="lora-em">No time off is on the calendar. Trips need a cat-sitter arranged; the dog comes along.</span>';
+    var b=document.createElement("button");b.className="btn terra sm";b.style.marginTop="10px";b.textContent="Plan a Recharge";b.addEventListener("click",openRecharge);n.appendChild(document.createElement("br"));n.appendChild(b);rc.appendChild(n);
+  }
+  function renderStats(){
+    var thisWeek=weekStats(startOfWeekDate(0));var lastWeek=weekStats(startOfWeekDate(1));
+    var openTotal=allTasks().filter(function(t){return !t.done;}).length;
+    var stats=[
+      [thisWeek.done,"finished this week"],
+      [thisWeek.rate===null?"--":thisWeek.rate+"%","completion this week"],
+      [lastWeek.done,"finished last week"],
+      [todayOpen().length,"open for today"],
+      [openTotal,"open tasks total"],
+      [state.parking.length,"in the Parking Lot"]
+    ];
+    var sg=document.getElementById("reviewStats");sg.innerHTML="";stats.forEach(function(s){var d=document.createElement("div");d.className="stat";d.innerHTML='<div class="num">'+s[0]+'</div><div class="lbl">'+s[1]+'</div>';sg.appendChild(d);});
+  }
+  function renderCompletionBars(){
+    var host=document.getElementById("completionBars");host.innerHTML="";var weeks=[];for(var i=5;i>=0;i--){var ws=startOfWeekDate(i);weeks.push({ws:ws,st:weekStats(ws),i:i});}
+    var anyData=weeks.some(function(w){return w.st.planned>0;});
+    if(!anyData){host.innerHTML='<p class="hint">Not enough history yet. After a week or two of using Today, your completion trend shows here.</p>';document.getElementById("completionNote").textContent="";return;}
+    weeks.forEach(function(w){
+      var col=document.createElement("div");col.className="bar-col";
+      var rate=w.st.rate===null?0:w.st.rate;
+      var val=document.createElement("div");val.className="bar-val";val.textContent=w.st.rate===null?"--":w.st.rate+"%";col.appendChild(val);
+      var bar=document.createElement("div");bar.className="bar"+(w.i===0?" cur":"");bar.style.height=Math.max(3,rate*1.05)+"px";col.appendChild(bar);
+      var lbl=document.createElement("div");lbl.className="bar-lbl";lbl.textContent=w.i===0?"This week":(w.i===1?"Last week":w.i+" wks ago");col.appendChild(lbl);
+      host.appendChild(col);
+    });
+    var tw=weeks[weeks.length-1].st;
+    document.getElementById("completionNote").textContent=(tw.rate===null?"":"You finished "+tw.done+" of "+tw.planned+" planned this week. ")+"Anything unfinished rolled forward, it was not lost. Partial is progress.";
+  }
+  function renderBucketBars(){
+    var host=document.getElementById("bucketBars");host.innerHTML="";var ws=startOfWeekDate(0);
+    var data=BUCKETS.map(function(b){return {b:b,done:doneBucketWeek(ws,b.id),open:allTasks().filter(function(t){return t.bucket===b.id&&!t.done;}).length};});
+    var max=Math.max(1,Math.max.apply(null,data.map(function(d){return d.done;})));
+    data.forEach(function(d){
+      var row=document.createElement("div");row.className="hbar-row";
+      var lab=document.createElement("div");lab.appendChild(pillEl(d.b.id));row.appendChild(lab);
+      var track=document.createElement("div");track.className="hbar-track";var fill=document.createElement("div");fill.className="hbar-fill "+d.b.id;fill.style.width=Math.round(d.done/max*100)+"%";track.appendChild(fill);row.appendChild(track);
+      var num=document.createElement("div");num.className="hbar-num";num.textContent=d.done+" done";num.title=d.open+" still open";row.appendChild(num);
+      host.appendChild(row);
+    });
+    var neglected=data.filter(function(d){return d.done===0&&d.open>0;});
+    if(neglected.length){var p=document.createElement("p");p.className="hint";p.style.marginTop="10px";p.textContent="Quiet this week: "+neglected.map(function(d){return d.b.label;}).join(", ")+". Worth a look when you plan ahead below.";host.appendChild(p);}
+  }
+  function renderSuggestions(){
+    var host=document.getElementById("suggestions");host.innerHTML="";var out=[];
+    var tw=weekStats(startOfWeekDate(0)),lw=weekStats(startOfWeekDate(1));
+    // overload
+    var daysElapsed=Math.max(1,(new Date().getDay()+6)%7+1);
+    var avgPlanned=tw.planned/daysElapsed;
+    if(avgPlanned>state.settings.capacityPerDay*1.3){out.push("You are scheduling about "+Math.round(avgPlanned)+" tasks a day, above your capacity of "+state.settings.capacityPerDay+". Try fewer per day, or give a goal a longer horizon so its tasks spread out.");}
+    // low completion two weeks
+    if(tw.rate!==null&&lw.rate!==null&&tw.rate<50&&lw.rate<50){out.push("Completion has been under half two weeks running. That is fine, work rolls forward. Scheduling a little less each day usually feels better than pushing harder.");}
+    // neglected bucket over 2 weeks
+    var ws0=startOfWeekDate(0),ws1=startOfWeekDate(1);
+    BUCKETS.forEach(function(b){var d0=doneBucketWeek(ws0,b.id),d1=doneBucketWeek(ws1,b.id);var open=allTasks().filter(function(t){return t.bucket===b.id&&!t.done;}).length;if(d0===0&&d1===0&&open>0){out.push(b.label+" has had nothing finished in two weeks while "+open+" task(s) wait. Consider batching it into one focused block, or shortening that goal's horizon so a piece lands sooner.");}});
+    // fixation
+    var ws=startOfWeekDate(0);var perB=BUCKETS.map(function(b){return doneBucketWeek(ws,b.id);});var totalDone=perB.reduce(function(a,c){return a+c;},0);
+    if(totalDone>=5){var maxB=Math.max.apply(null,perB);if(maxB/totalDone>0.65){var which=BUCKETS[perB.indexOf(maxB)].label;out.push(which+" took the large majority of what you finished this week. If the other areas feel neglected, raise the deep-work run setting so rotations are gentler, or hand-star a task from another bucket tomorrow.");}}
+    if(out.length===0){out.push("Nothing flagging this week. The spread looks healthy and your pace looks sustainable. Keep going.");}
+    out.forEach(function(txt){var n=document.createElement("div");n.className="nudge gold";n.style.marginBottom="10px";n.innerHTML='<span class="lora-em">'+escapeHtml(txt)+'</span>';host.appendChild(n);});
+  }
+
+  // ----- horizons + distribution -----
+  function planGoals(){return state.goals.filter(function(g){return g.type!=="recharge";});}
+  function unscheduledTasksOf(g){var o=[];g.shorts.forEach(function(s){s.tasks.forEach(function(t){if(!t.done&&!t.sched)o.push(t);});});return o;}
+  function renderHorizons(){
+    var host=document.getElementById("horizonList");host.innerHTML="";
+    var goals=planGoals();
+    if(goals.length===0){host.innerHTML='<p class="hint">No long-term goals yet. Add some in Goals, then come back to spread them out.</p>';return;}
+    goals.forEach(function(g){
+      var un=unscheduledTasksOf(g).length;
+      var row=document.createElement("div");row.className="block";row.style.flexWrap="wrap";
+      var lab=document.createElement("span");lab.className="block-label";lab.appendChild(pillEl(g.bucket));var sp=document.createElement("span");sp.textContent="  "+g.title;lab.appendChild(sp);row.appendChild(lab);
+      var meta=document.createElement("span");meta.className="block-tag";meta.textContent=un+" task(s) to place";row.appendChild(meta);
+      var hl=document.createElement("label");hl.textContent="weeks";hl.style.margin="0 4px 0 8px";hl.htmlFor="hz_"+g.id;row.appendChild(hl);
+      var hz=document.createElement("input");hz.type="number";hz.id="hz_"+g.id;hz.min="1";hz.max="16";hz.value=g.horizon||2;hz.style.width="70px";
+      hz.addEventListener("change",function(){g.horizon=clampInt(hz.value,1,16,2);save();});row.appendChild(hz);
+      var dl=document.createElement("label");dl.textContent="hard due";dl.style.margin="0 4px 0 10px";dl.htmlFor="gd_"+g.id;row.appendChild(dl);
+      var gd=document.createElement("input");gd.type="date";gd.id="gd_"+g.id;gd.value=g.due||"";gd.style.width="156px";
+      gd.addEventListener("change",function(){g.due=gd.value||null;save();renderAll();renderHorizons();});row.appendChild(gd);
+      host.appendChild(row);
+    });
+  }
+  function capacityOn(k){var base=state.settings.capacityPerDay;var evs=eventsOn(k);var mins=0;evs.forEach(function(e){mins+=(toMin(e.end)-toMin(e.start));});var reduce=Math.floor(mins/120);return Math.max(1,base-reduce);}
+  function proposePlan(){
+    var goals=planGoals();
+    // gather items, each carries its horizon and any hard due date (task due overrides goal due)
+    var items=[];
+    goals.forEach(function(g){unscheduledTasksOf(g).forEach(function(t){
+      var due=t.due||g.due||null;
+      // tasks due today or already past are surfaced in Today, not pushed into the future plan
+      if(due && dueDays(due)<=0) return;
+      items.push({task:t,bucket:t.bucket,goalTitle:g.title,horizon:Math.max(1,g.horizon||2),due:due,hard:!!due});
+    });});
+    if(items.length===0){toast("Nothing to distribute. Add future-dated tasks to your goals first.");return;}
+    // sort: hard deadlines first (soonest due first), then soft tasks by tighter horizon, interleaving buckets
+    items.sort(function(a,b){
+      if(a.hard!==b.hard)return a.hard?-1:1;
+      if(a.hard&&b.hard)return dueDays(a.due)-dueDays(b.due);
+      if(a.horizon!==b.horizon)return a.horizon-b.horizon;
+      return a.bucket.localeCompare(b.bucket);
+    });
+    var load={},bload={}; // existing scheduled load per future day
+    allTasks().forEach(function(t){if(t.sched&&!t.done&&t.sched>=todayKey()){load[t.sched]=(load[t.sched]||0)+1;bload[t.sched]=bload[t.sched]||{};bload[t.sched][t.bucket]=(bload[t.sched][t.bucket]||0)+1;}});
+    var proposal={};
+    items.forEach(function(it){
+      // window end: never past a hard due date; soft tasks bounded by their horizon (and any goal due)
+      var windowDays;
+      if(it.hard){windowDays=Math.max(1,dueDays(it.due));}
+      else{windowDays=it.horizon*7;if(it.due){windowDays=Math.min(windowDays,Math.max(1,dueDays(it.due)));}}
+      var best=null,bestScore=1e9;
+      for(var dd=1;dd<=windowDays;dd++){
+        var k=keyPlus(dd);var cap=capacityOn(k);var cur=(load[k]||0);
+        if(cur>=cap)continue;
+        var sameBucket=(bload[k]&&bload[k][it.bucket])||0;
+        // hard items back-plan early (prefer earliest open day); soft items spread to balance load and buckets
+        var score=it.hard?(dd*10+cur*3):(cur*10+sameBucket*4+dd*0.1);
+        if(score<bestScore){bestScore=score;best=k;}
+      }
+      if(!best){ // every day in the window is at capacity: overflow to the least-loaded day still within the window (never past due)
+        var minLoad=1e9;for(var dd2=1;dd2<=windowDays;dd2++){var k2=keyPlus(dd2);var c2=(load[k2]||0);if(c2<minLoad){minLoad=c2;best=k2;}}
+        if(!best)best=keyPlus(1);
+      }
+      load[best]=(load[best]||0)+1;bload[best]=bload[best]||{};bload[best][it.bucket]=(bload[best][it.bucket]||0)+1;
+      if(!proposal[best])proposal[best]=[];proposal[best].push(it);
+    });
+    pendingProposal=proposal;
+    renderProposal(proposal,items.length);
+  }
+  function renderProposal(proposal,count){
+    var card=document.getElementById("proposalCard");card.style.display="";
+    var keys=Object.keys(proposal).sort();
+    document.getElementById("proposalMeta").textContent=count+" task(s), "+keys.length+" day(s)";
+    document.getElementById("proposalLead").textContent="Here is a proposed spread. Load is balanced across days, the four buckets are interleaved so none dominates, and days with events you logged carry less. Hard deadlines are anchored: they are never pushed past their due date, and their prep is back-planned into the days before. Approve it, or tweak horizons and due dates and propose again.";
+    var host=document.getElementById("proposalList");host.innerHTML="";
+    keys.forEach(function(k){
+      var dc=document.createElement("div");dc.className="day-card";
+      var h=document.createElement("h4");h.textContent=fmtDayLabel(k);var cap=document.createElement("span");cap.className="cap";cap.textContent="  capacity "+capacityOn(k)+(eventsOn(k).length?" (has events)":"");h.appendChild(cap);dc.appendChild(h);
+      proposal[k].forEach(function(it){var r=document.createElement("div");r.className="prop-task";r.appendChild(pillEl(it.bucket));var s=document.createElement("span");s.textContent=" "+it.task.title;r.appendChild(s);if(it.due){var dch=document.createElement("span");dch.className="duechip "+dueClass(it.due);dch.style.marginLeft="auto";dch.textContent=dueLabel(it.due);r.appendChild(dch);}dc.appendChild(r);});
+      host.appendChild(dc);
+    });
+    if(card.scrollIntoView){card.scrollIntoView({behavior:(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)?"auto":"smooth",block:"nearest"});}
+  }
+  document.getElementById("proposeBtn").addEventListener("click",proposePlan);
+  document.getElementById("cancelProposalBtn").addEventListener("click",function(){pendingProposal=null;document.getElementById("proposalCard").style.display="none";toast("Proposal discarded");});
+  document.getElementById("approveBtn").addEventListener("click",function(){
+    if(!pendingProposal){return;}
+    var n=0;Object.keys(pendingProposal).forEach(function(k){pendingProposal[k].forEach(function(it){it.task.sched=k;n++;});});
+    pendingProposal=null;document.getElementById("proposalCard").style.display="none";save();
+    renderHorizons();renderStats();renderAll();
+    toast(n+" task(s) scheduled across the coming days. They will surface in Today on their day.");
+  });
+  document.getElementById("clearSchedBtn").addEventListener("click",function(){
+    if(!confirm("Unschedule all future tasks? They go back to the backlog with no date. Today and Done are untouched."))return;
+    var n=0;allTasks().forEach(function(t){if(t.sched&&t.sched>todayKey()&&!t.done){t.sched=null;n++;}});save();renderHorizons();renderAll();toast(n+" task(s) unscheduled");
+  });
+
+  // ----- reflection -----
+  function renderReflection(){document.getElementById("rfWin").value=state.review.win||"";document.getElementById("rfStuck").value=state.review.stuck||"";document.getElementById("rfNext").value=state.review.next||"";document.getElementById("reviewSaved").textContent=state.review.savedTs?("Last saved "+new Date(state.review.savedTs).toLocaleDateString()):"";}
+  document.getElementById("saveReview").addEventListener("click",function(){state.review={win:document.getElementById("rfWin").value,stuck:document.getElementById("rfStuck").value,next:document.getElementById("rfNext").value,savedTs:Date.now()};save();document.getElementById("reviewSaved").textContent="Saved just now";toast("Reflection saved");});
+
+  // rotation / routines / key dates listeners
+  document.getElementById("regenSuggest").addEventListener("click",function(){genSuggestPlan(true);renderSuggestToday();renderSuggestAdmin();toast("Rotation refreshed for this week");});
+  document.getElementById("rtAdd").addEventListener("click",function(){var v=document.getElementById("rtText").value.trim();if(!v){toast("Type a routine");return;}state.routines.push({id:uid(),text:v,bucket:document.getElementById("rtBucket").value,when:document.getElementById("rtWhen").value});document.getElementById("rtText").value="";save();renderRoutinesAdmin();toast("Routine added");});
+  document.getElementById("kdAdd").addEventListener("click",function(){var l=document.getElementById("kdLabel").value.trim();var dt=document.getElementById("kdDate").value;if(!l||!dt){toast("Add a label and a date");return;}state.keyDates.push({id:uid(),label:l,date:dt,note:document.getElementById("kdNote").value.trim()});document.getElementById("kdLabel").value="";document.getElementById("kdDate").value="";document.getElementById("kdNote").value="";save();renderKeyDatesAdmin();renderToday();toast("Key date added");});
+
+  // ----- backup / restore -----
+  document.getElementById("exportBtn").addEventListener("click",function(){var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="personal-os-backup-"+todayKey()+".json";a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);toast("Backup downloaded");});
+  document.getElementById("importBtn").addEventListener("click",function(){document.getElementById("importFile").click();});
+  document.getElementById("importFile").addEventListener("change",function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{state=normalize(JSON.parse(r.result));save();initSettingsInputs();renderAll();renderGoalsView();renderPlanningView();toast("Backup restored");}catch(err){toast("That file could not be read");}};r.readAsText(f);e.target.value="";});
+
+  // ================= WORTHY GOALS ROTATION =================
+  function weekId(){return keyOf(startOfWeekDate(0));}
+  function dayOffsets(n){if(n<=1)return[2];if(n===2)return[1,4];if(n===3)return[0,2,4];var o=[];for(var i=0;i<n;i++){o.push(Math.round(i*6/(Math.max(1,n-1))));}return o;}
+  function genSuggestPlan(force){
+    var wid=weekId();
+    if(!force && state.suggest.plan && state.suggest.plan.week===wid) return;
+    var ws=startOfWeekDate(0);var items=[];
+    state.suggest.themes.forEach(function(th){
+      var n=Math.max(0,th.perWeek||0);if(n===0||!th.items.length)return;
+      var pool=th.items.slice();
+      for(var i=pool.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=pool[i];pool[i]=pool[j];pool[j]=t;}
+      var picks=pool.slice(0,Math.min(n,pool.length));var offs=dayOffsets(n);
+      picks.forEach(function(text,idx){var off=offs[idx%offs.length];var d=new Date(ws.getTime()+off*DAY_MS);items.push({id:uid(),theme:th.id,label:th.label,bucket:th.bucket,text:text,day:keyOf(d),status:"open"});});
+    });
+    state.suggest.plan={week:wid,items:items};save();
+  }
+  function todaySuggestions(){if(!state.suggest.plan)return[];var tk=todayKey();return state.suggest.plan.items.filter(function(it){return it.status==="open"&&it.day<=tk;}).sort(function(a,b){return a.day.localeCompare(b.day);});}
+  function renderSuggestToday(){
+    var card=document.getElementById("suggestCard"),host=document.getElementById("suggestList");if(!card)return;
+    var items=todaySuggestions();
+    if(!items.length){card.style.display="none";host.innerHTML="";return;}
+    card.style.display="";host.innerHTML="";
+    items.slice(0,4).forEach(function(it){
+      var row=document.createElement("div");row.className="task unlocked";
+      var mid=document.createElement("div");mid.style.flex="1";
+      var t=document.createElement("div");t.className="task-title";t.textContent=it.text;mid.appendChild(t);
+      var meta=document.createElement("div");meta.className="task-meta";meta.appendChild(pillEl(it.bucket));var lab=document.createElement("span");lab.textContent=it.label;meta.appendChild(lab);mid.appendChild(meta);row.appendChild(mid);
+      var acc=document.createElement("button");acc.className="btn sm gold";acc.textContent="Accept";acc.addEventListener("click",function(){acceptSuggest(it);});row.appendChild(acc);
+      var sh=document.createElement("button");sh.className="btn sm ghost";sh.textContent="Shuffle";sh.setAttribute("aria-label","Show a different idea for "+it.label);sh.addEventListener("click",function(){shuffleSuggest(it);});row.appendChild(sh);
+      var sk=document.createElement("button");sk.className="icon-btn";sk.type="button";sk.innerHTML="✕";sk.setAttribute("aria-label","Skip this suggestion: "+it.text);sk.addEventListener("click",function(){it.status="skipped";save();renderSuggestToday();});row.appendChild(sk);
+      host.appendChild(row);
+    });
+  }
+  function acceptSuggest(it){state.looseTasks.push({id:uid(),title:it.text,bucket:it.bucket,pomo:1,done:false,sched:todayKey(),locked:false});it.status="accepted";save();renderAll();toast("Added to Today");}
+  function shuffleSuggest(it){
+    var th=null;state.suggest.themes.forEach(function(x){if(x.id===it.theme)th=x;});if(!th)return;
+    var used={};state.suggest.plan.items.forEach(function(x){if(x.theme===it.theme)used[x.text]=1;});
+    var pool=th.items.filter(function(x){return !used[x];});
+    if(!pool.length)pool=th.items.filter(function(x){return x!==it.text;});
+    if(!pool.length){toast("No other ideas in this theme");return;}
+    it.text=pool[Math.floor(Math.random()*pool.length)];save();renderSuggestToday();toast("New idea");
+  }
+  function renderSuggestAdmin(){
+    var host=document.getElementById("suggestAdmin");if(!host)return;host.innerHTML="";
+    state.suggest.themes.forEach(function(th){
+      var wrap=document.createElement("div");wrap.style.marginBottom="14px";
+      var line=document.createElement("div");line.className="inline";
+      var l=document.createElement("label");l.style.margin="0";l.htmlFor="sw_"+th.id;l.innerHTML="";l.appendChild(pillEl(th.bucket));var nm=document.createElement("span");nm.style.fontWeight="700";nm.textContent="  "+th.label;l.appendChild(nm);line.appendChild(l);
+      var inN=document.createElement("input");inN.type="number";inN.id="sw_"+th.id;inN.min="0";inN.max="7";inN.value=th.perWeek;inN.style.width="74px";inN.addEventListener("change",function(){th.perWeek=clampInt(inN.value,0,7,1);save();});line.appendChild(inN);
+      var per=document.createElement("span");per.className="hint";per.textContent="times per week";line.appendChild(per);
+      wrap.appendChild(line);
+      var d=document.createElement("details");d.className="adder";var sm=document.createElement("summary");sm.textContent="Edit ideas ("+th.items.length+")";d.appendChild(sm);
+      var ta=document.createElement("textarea");ta.value=th.items.join("\n");ta.style.minHeight="120px";ta.setAttribute("aria-label","Ideas for "+th.label+", one per line");d.appendChild(ta);
+      var sv=document.createElement("button");sv.className="btn sm";sv.textContent="Save ideas";sv.style.marginTop="8px";sv.addEventListener("click",function(){th.items=ta.value.split("\n").map(function(s){return s.trim();}).filter(Boolean);save();renderSuggestAdmin();toast(th.label+" ideas saved");});d.appendChild(sv);
+      wrap.appendChild(d);host.appendChild(wrap);
+    });
+  }
+
+  // ================= DAILY ROUTINES + WEEKEND =================
+  function isWeekday(){var d=new Date().getDay();return d>=1&&d<=5;}
+  function injectRoutines(){
+    var tk=todayKey();if(state.routineGen===tk)return;state.routineGen=tk;
+    var weekday=isWeekday();
+    state.routines.forEach(function(r){
+      var due=(r.when==="daily")||(r.when==="weekdays"&&weekday);
+      if(!due)return;
+      var exists=allTasks().some(function(t){return t.routineId===r.id&&t.sched===tk;});
+      if(!exists)state.looseTasks.push({id:uid(),title:r.text,bucket:r.bucket,pomo:1,done:false,sched:tk,locked:false,routineId:r.id});
+    });
+    save();
+  }
+  function renderRoutinesAdmin(){
+    var host=document.getElementById("routinesAdmin");if(!host)return;host.innerHTML="";
+    if(!state.routines.length){host.innerHTML='<p class="hint">No routines yet.</p>';return;}
+    state.routines.forEach(function(r){
+      var row=document.createElement("div");row.className="block";
+      var lab=document.createElement("span");lab.className="block-label";lab.appendChild(pillEl(r.bucket));var sp=document.createElement("span");sp.textContent="  "+r.text;lab.appendChild(sp);row.appendChild(lab);
+      var tag=document.createElement("span");tag.className="block-tag";tag.textContent=r.when==="daily"?"Every day":"Weekdays";row.appendChild(tag);
+      var del=document.createElement("button");del.className="icon-btn";del.type="button";del.innerHTML="✕";del.setAttribute("aria-label","Delete routine: "+r.text);del.addEventListener("click",function(){state.routines=state.routines.filter(function(x){return x.id!==r.id;});save();renderRoutinesAdmin();});row.appendChild(del);
+      host.appendChild(row);
+    });
+  }
+
+  // ================= KEY DATES =================
+  function kdLabel(n){return n===0?"Today":(n===1?"Tomorrow":"in "+n+" days");}
+  function upcomingKeyDates(){return state.keyDates.map(function(k){return {k:k,n:dueDays(k.date)};}).filter(function(x){return x.n!==null&&x.n>=0&&x.n<=14;}).sort(function(a,b){return a.n-b.n;});}
+  function appendKeyDatesBanner(host){
+    var ks=upcomingKeyDates();if(!ks.length)return;
+    var box=document.createElement("div");box.className="nudge";
+    var head=document.createElement("strong");head.textContent="Dates to remember";box.appendChild(head);
+    var wrap=document.createElement("div");wrap.style.marginTop="8px";
+    ks.forEach(function(x){var r=document.createElement("div");r.className="prop-task";var ch=document.createElement("span");ch.className="duechip "+(x.n<=2?"soon":"later");ch.textContent=kdLabel(x.n);r.appendChild(ch);var sp=document.createElement("span");sp.textContent=" "+x.k.label+(x.k.note?" ("+x.k.note+")":"");r.appendChild(sp);wrap.appendChild(r);});
+    box.appendChild(wrap);host.appendChild(box);
+  }
+  function appendWeekendBanner(host){
+    if(isWeekday())return;
+    var box=document.createElement("div");box.className="nudge gold";
+    box.innerHTML='<strong>Weekend.</strong> <span class="lora-em">Email access is fine, but hold non-emergency replies until the week. Rest counts.</span>';
+    host.appendChild(box);
+  }
+  function renderKeyDatesAdmin(){
+    var host=document.getElementById("keyDatesAdmin");if(!host)return;host.innerHTML="";
+    if(!state.keyDates.length){host.innerHTML='<p class="hint">No key dates yet. Add drop dates, withdrawal deadlines, exam dates.</p>';return;}
+    state.keyDates.slice().sort(function(a,b){return a.date.localeCompare(b.date);}).forEach(function(k){
+      var row=document.createElement("div");row.className="block";
+      var time=document.createElement("span");time.className="block-time";time.textContent=fmtDayLabel(k.date);row.appendChild(time);
+      var lab=document.createElement("span");lab.className="block-label";lab.textContent=k.label+(k.note?" ("+k.note+")":"");row.appendChild(lab);
+      var n=dueDays(k.date);var tag=document.createElement("span");tag.className="block-tag";tag.textContent=n===null?"":(n<0?"passed":kdLabel(n));row.appendChild(tag);
+      var del=document.createElement("button");del.className="icon-btn";del.type="button";del.innerHTML="✕";del.setAttribute("aria-label","Delete key date: "+k.label);del.addEventListener("click",function(){state.keyDates=state.keyDates.filter(function(x){return x.id!==k.id;});save();renderKeyDatesAdmin();renderToday();});row.appendChild(del);
+      host.appendChild(row);
+    });
+  }
+
+  function appendSetupAffordance(host){
+    if(isPlanningDay()||bigPictureUnlocked)return;
+    var box=document.createElement("div");box.className="nudge gold";
+    box.innerHTML='<strong>Need a setup day?</strong> <span class="lora-em">It is not your planning day, but you can open the big picture to set things up for the season.</span>';
+    var b=document.createElement("button");b.className="btn gold sm";b.style.marginTop="10px";b.textContent="Open Goals and Planning";
+    b.addEventListener("click",function(){bigPictureUnlocked=true;updateLockIcons();selectTab("tab-planning");document.getElementById("tab-planning").focus();});
+    box.appendChild(document.createElement("br"));box.appendChild(b);host.appendChild(box);
+  }
+
+  // ================= PARKING LOT TRIAGE (Planning Day) =================
+  function renderParkReview(){
+    var host=document.getElementById("parkReview");if(!host)return;host.innerHTML="";
+    document.getElementById("parkReviewCount").textContent=state.parking.length;
+    if(!state.parking.length){host.innerHTML='<p class="hint">Parking Lot is clear. Nothing waiting to be sorted.</p>';return;}
+    state.parking.slice().forEach(function(p){
+      var row=document.createElement("div");row.className="block";row.style.flexWrap="wrap";
+      var lab=document.createElement("span");lab.className="block-label";lab.appendChild(pillEl(p.bucket||"admin"));var sp=document.createElement("span");sp.textContent="  "+p.text;lab.appendChild(sp);row.appendChild(lab);
+      var mk=document.createElement("button");mk.className="btn sm gold";mk.textContent="Make a task";mk.setAttribute("aria-label","Make a task (unscheduled) from: "+p.text);
+      mk.addEventListener("click",function(){state.looseTasks.push({id:uid(),title:p.text,bucket:p.bucket||"admin",pomo:1,done:false,sched:null,locked:false});state.parking=state.parking.filter(function(x){return x.id!==p.id;});save();renderParkReview();renderHorizons();renderAll();toast("Made a task. It will join your plan below.");});
+      row.appendChild(mk);
+      var td=document.createElement("button");td.className="btn sm ghost";td.textContent="To Today";td.addEventListener("click",function(){promotePark(p,true);renderParkReview();});row.appendChild(td);
+      var del=document.createElement("button");del.className="icon-btn";del.type="button";del.innerHTML="✕";del.setAttribute("aria-label","Discard: "+p.text);del.addEventListener("click",function(){state.parking=state.parking.filter(function(x){return x.id!==p.id;});save();renderParkReview();renderAll();});row.appendChild(del);
+      host.appendChild(row);
+    });
+  }
+
+  // ----- lock icons -----
+  function updateLockIcons(){
+    var locked=!bigPictureOpen();
+    document.getElementById("goalsLock").textContent=locked?"🔒":"";
+    document.getElementById("planningLock").textContent=locked?"🔒":"";
+  }
+
+  // ----- render all -----
+  function renderAll(){
+    renderToday();renderSuggestToday();renderParking();renderEvents();renderPlan();updateLockIcons();
+    document.getElementById("parkBadge").textContent=state.parking.length;
+    // keep gated views fresh if currently open
+    if(document.getElementById("view-goals").classList.contains("active"))renderGoalsView();
+    if(document.getElementById("view-planning").classList.contains("active"))renderPlanningView();
+  }
+
+  // ----- init -----
+  document.getElementById("greeting").textContent=greetWord()+", Scrubs";
+  document.getElementById("dateStr").textContent=fmtLongDate();
+  initSettingsInputs();
+  runRollover();
+  injectRoutines();
+  genSuggestPlan(false);
+  renderAll();
+
+})();
+</script>
+
+<!-- Iframe height-sender: lets this app report its height to a Kajabi or GitHub Pages parent frame. -->
+<script>
+(function(){
+  function sendHeight(){var h=Math.max(document.body.scrollHeight,document.documentElement.scrollHeight);try{parent.postMessage({type:"resize",id:"personal-os",height:h},"*");}catch(e){}}
+  window.addEventListener("load",sendHeight);window.addEventListener("resize",sendHeight);
+  if(window.ResizeObserver){new ResizeObserver(sendHeight).observe(document.body);}
+  setTimeout(sendHeight,400);
+})();
+</script>
+</body>
+</html>
